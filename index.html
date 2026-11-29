@@ -1,61 +1,98 @@
 <!doctype html><html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>KLIPRO</title>
-<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#E11D2E"><meta name="apple-mobile-web-app-capable" content="yes">
-<style>:root{--r:#E11D2E}*{box-sizing:border-box}body{margin:0;font:16px system-ui,sans-serif;color:#1a1a1a;background:#fff;padding-bottom:84px}
-header{background:var(--r);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;display:flex;gap:10px;align-items:center;font-size:20px}header img{width:32px;height:32px;border-radius:8px;background:#fff}
-main{padding:16px;max-width:560px;margin:auto}label{display:block;font-weight:600;margin-top:12px}
-input,textarea,select{width:100%;padding:12px;border:1px solid #ddd;border-radius:10px;font:inherit;margin:6px 0}input[type=checkbox]{width:auto;margin-right:8px}
-button{border:0;border-radius:10px;padding:12px;font:inherit;font-weight:700;background:#f3f3f3}button.p{background:var(--r);color:#fff;width:100%;padding:14px;margin-top:14px}
-.row{display:flex;gap:8px}.row>*{flex:1}.card{border:1px solid #eee;border-radius:12px;padding:12px;margin:10px 0}.card small{display:block;color:#666;margin:4px 0}video{width:100%;margin-top:8px;border-radius:10px}
-#st,#sst{margin-top:12px;color:var(--r);font-weight:600}nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #eee;padding-bottom:env(safe-area-inset-bottom)}nav button{flex:1;background:none;border-radius:0;padding:16px}nav button.on{color:var(--r)}</style></head><body>
-<header><img src="icon-192.png" alt=""><b>KLIPRO</b></header><main>
-<section id="clip"><label>Link YouTube</label><input id="u" type="url" placeholder="https://youtube.com/watch?v=…">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#ffffff"><meta name="apple-mobile-web-app-capable" content="yes">
+<style>:root{--r:#E11D2E;--r2:#ff5a63;--bg:#f6f6f7;--t:#161616;--m:#6b6b6b;--b:#ececec}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font:16px/1.4 -apple-system,system-ui,sans-serif;background:var(--bg);color:var(--t);padding-bottom:92px}
+header{position:sticky;top:0;z-index:5;background:#fffe;backdrop-filter:blur(12px);padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--b)}
+header img{width:34px;height:34px;border-radius:9px}header b{font-size:20px;letter-spacing:.6px}header b i{color:var(--r);font-style:normal}
+main{max-width:560px;margin:auto;padding:16px}section{animation:f .28s ease}@keyframes f{from{opacity:0;transform:translateY(10px)}}
+.card{background:#fff;border-radius:18px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px #0001,0 8px 24px #0000000a}
+h3{margin:0 0 6px;font-size:12px;color:var(--m);font-weight:700;text-transform:uppercase;letter-spacing:.8px}
+label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
+input,textarea,select{width:100%;padding:13px 14px;border:1.5px solid var(--b);border-radius:12px;font:inherit;background:#fff;transition:.15s}
+input:focus,textarea:focus,select:focus{outline:0;border-color:var(--r);box-shadow:0 0 0 4px #e11d2e1a}
+.row{display:flex;gap:10px}.row>*{flex:1}.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.chips label{margin:0;flex:1;min-width:30%}.chips input{display:none}.chips span{display:block;text-align:center;padding:11px 6px;border-radius:12px;background:#f1f1f2;font-size:14px;font-weight:600;color:var(--m);transition:.15s}
+.chips input:checked+span{background:#e11d2e14;color:var(--r);box-shadow:inset 0 0 0 1.5px var(--r)}
+button{border:0;border-radius:12px;padding:13px;font:inherit;font-weight:700;background:#f1f1f2;color:var(--t);transition:.15s}button:active{transform:scale(.97)}button:disabled{opacity:.5}
+.p{background:linear-gradient(135deg,var(--r),var(--r2));color:#fff;width:100%;padding:16px;font-size:17px;margin-top:14px;box-shadow:0 8px 20px #e11d2e40}
+.bar{height:12px;background:#eee;border-radius:9px;overflow:hidden;margin:10px 0}.bar i{display:block;height:100%;width:0;border-radius:9px;background:var(--r);transition:width .8s}
+.bar i.on{background:repeating-linear-gradient(45deg,var(--r),var(--r) 10px,var(--r2) 10px,var(--r2) 20px);background-size:28px 28px;animation:mv 1s linear infinite}@keyframes mv{to{background-position:28px 0}}
+.pl{display:flex;gap:10px;align-items:baseline}.pl b{font-size:26px;color:var(--r)}small,.m{color:var(--m);font-size:13px}
+.ok{color:#14833b;font-size:14px;margin:3px 0}.no{color:var(--r);font-size:14px;margin:3px 0}
+.desc{background:#f6f6f7;border-radius:10px;padding:10px;font-size:14px;margin:8px 0}.clip small{display:block;margin:4px 0 10px}video{width:100%;border-radius:12px;margin-top:10px;background:#000}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fffe;backdrop-filter:blur(12px);border-top:1px solid var(--b);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border-radius:0;padding:16px 4px;color:var(--m);position:relative}nav button.on{color:var(--r)}nav button.on:after{content:"";position:absolute;top:0;left:30%;right:30%;height:3px;border-radius:0 0 3px 3px;background:var(--r)}
+#toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%) translateY(20px);background:#161616;color:#fff;padding:12px 18px;border-radius:14px;opacity:0;transition:.25s;pointer-events:none;z-index:9;max-width:90%}#toast.s{opacity:1;transform:translateX(-50%)}</style></head><body>
+<header><img src="icon-192.png" alt=""><b>KLIP<i>RO</i></b></header><main>
+<section id="clip"><div class="card"><h3>Video</h3><input id="u" type="url" placeholder="Lipește linkul YouTube">
 <label>Regulile campaniei</label><textarea id="ru" rows="4" placeholder="Ex: fără înjurături, fără branduri, fără politică"></textarea>
 <div class="row"><div><label>Clipuri</label><input id="n" type="number" value="5" min="1" max="10"></div><div><label>Min (s)</label><input id="mi" type="number" value="40"></div><div><label>Max (s)</label><input id="ma" type="number" value="60"></div></div>
-<label><input id="sb" type="checkbox" checked>Subtitrări</label><label><input id="tk" type="checkbox" checked>Face tracking</label><label><input id="hk" type="checkbox" checked>Text hook</label>
+<div class="chips"><label><input id="sb" type="checkbox" checked><span>Subtitrări</span></label><label><input id="tk" type="checkbox" checked><span>Face tracking</span></label><label><input id="hk" type="checkbox" checked><span>Text hook</span></label><label><input id="fx" type="checkbox" checked><span>Efecte AI</span></label><label><input id="ct" type="checkbox" checked><span>Taie pauze</span></label></div>
 <label>Calitate</label><select id="q"><option value="1080">1080p</option><option value="720">720p (mai rapid)</option></select>
-<button class="p" onclick="go()">Generează</button><div id="st"></div></section>
-<section id="stor" hidden><button class="p" style="background:#111;margin-top:0" onclick="clr()">Șterge tot</button><small>Clipurile se șterg automat după 2 zile.</small><div id="list"></div></section>
-<section id="set" hidden><label>Utilizator GitHub</label><input id="s_o"><label>Token GitHub</label><input id="s_t" type="password"><label>Repo public</label><input id="s_p" placeholder="klipro"><label>Repo privat</label><input id="s_v" placeholder="klipro-storage">
-<label>Cheie Groq</label><input id="s_g" type="password"><label>Cheie Gemini</label><input id="s_m" type="password"><label>Cookies YouTube (lipește doar când le schimbi)</label><textarea id="s_c" rows="4"></textarea>
-<button class="p" onclick="save()">Salvează</button><div id="sst"></div></section></main>
-<nav><button class="on" onclick="tab('clip',this)">Clip</button><button onclick="tab('stor',this)">Stocare</button><button onclick="tab('set',this)">Setări</button></nav>
+<button class="p" id="gb" onclick="go()">Generează clipuri</button></div>
+<div class="card" id="prog" hidden><h3>Progres real</h3><div class="pl"><b id="pp">0%</b><span id="pt">Pornesc…</span></div><div class="bar"><i id="bi" class="on"></i></div><small id="pe"></small><button class="p" id="pb" hidden onclick="tab('stor')">Vezi clipurile</button></div></section>
+<section id="stor" hidden><div class="card"><h3>Stocare</h3><small>Clipurile se șterg automat după 2 zile.</small><button class="p" style="background:#161616;box-shadow:none" onclick="clr()">Șterge tot</button></div><div id="list"></div></section>
+<section id="set" hidden>
+<div class="card"><h3>Stare</h3><div id="chk" class="m">Se verifică…</div></div>
+<div class="card"><h3>Conectare GitHub</h3><label>Utilizator</label><input id="s_o"><label>Token</label><input id="s_t" type="password"><div class="row"><div><label>Repo public</label><input id="s_p" placeholder="klipro"></div><div><label>Repo privat</label><input id="s_v" placeholder="klipro-storage"></div></div>
+<button class="p" onclick="saveConn()">Salvează conexiunea</button>
+<label>Alt dispozitiv? Folosește codul de conectare</label><div class="row"><button onclick="exp()">Copiază codul</button><button onclick="imp()">Lipește codul</button></div><input id="code" placeholder="Lipește aici codul, apoi apasă Lipește codul"><small>Codul conține tokenul. Nu-l da nimănui.</small></div>
+<div class="card"><h3>Chei API</h3><small>Se salvează în repo-ul privat și apar aici la fiecare deschidere. Ca să le schimbi, scrii cheile noi și apeși Salvează.</small><label>Groq</label><input id="s_g" type="password"><label>Gemini</label><input id="s_m" type="password"><button class="p" onclick="saveKeys()">Salvează cheile</button></div>
+<div class="card"><h3>Cookies YouTube</h3><textarea id="s_c" rows="3" placeholder="Lipește cookies.txt doar când le schimbi"></textarea><button class="p" onclick="saveCk()">Salvează cookies</button></div></section></main>
+<div id="toast"></div><nav><button class="on" onclick="tab('clip')">Clip</button><button onclick="tab('stor')">Stocare</button><button onclick="tab('set')">Setări</button></nav>
 <script>
-const $=s=>document.querySelector(s),L=localStorage;let S=JSON.parse(L.k||'{}');
+const $=s=>document.querySelector(s),L=localStorage;let S=JSON.parse(L.k||'{}'),CFG={},T;
 const api=(p,o={})=>fetch('https://api.github.com'+p,{...o,headers:{Authorization:'Bearer '+S.t,Accept:'application/vnd.github+json',...o.headers}});
-const R=()=>`/repos/${S.o}/${S.v}`,msg=t=>$('#st').textContent=t,esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const b64=s=>btoa(unescape(encodeURIComponent(s)));
+const R=()=>`/repos/${S.o}/${S.v}`,esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const b64=s=>btoa(unescape(encodeURIComponent(s))),fmt=ms=>{ms=Math.floor(ms/1000);return Math.floor(ms/60)+':'+String(ms%60).padStart(2,'0')};
+function toast(t){const e=$('#toast');e.textContent=t;e.className='s';clearTimeout(e.t);e.t=setTimeout(()=>e.className='',3000)}
 async function put(p,t){const u=`${R()}/contents/${p}`,r=await api(u);return api(u,{method:'PUT',body:JSON.stringify({message:'u',content:b64(t),sha:r.ok?(await r.json()).sha:undefined})})}
 async function get(p){const r=await api(`${R()}/contents/${p}`);return r.ok?decodeURIComponent(escape(atob((await r.json()).content.replace(/\n/g,'')))):null}
-function tab(n,b){['clip','stor','set'].forEach(x=>$('#'+x).hidden=x!=n);document.querySelectorAll('nav button').forEach(x=>x.className=x==b?'on':'');if(n=='stor')load();if(n=='set')prefill()}
+function tab(n){['clip','stor','set'].forEach((x,i)=>{$('#'+x).hidden=x!=n;document.querySelectorAll('nav button')[i].className=x==n?'on':''});if(n=='stor')load();if(n=='set')check()}
+const E={cookies:'Cookies YouTube expirate. Schimbă-le în Setări.',download:'Descărcarea a eșuat.',groq:'Eroare Groq (cheie sau limită).',gemini:'Eroare Gemini (cheie sau limită).',nomoments:'Nu am găsit momente valide.',crash:'Procesarea a picat. Verifică tab-ul Actions din GitHub.'};
 async function go(){
- if(!S.t)return msg('Completează întâi Setări.');
- const id='j'+Date.now(),job={url:$('#u').value.trim(),rules:$('#ru').value,clips:+$('#n').value,min:+$('#mi').value,max:+$('#ma').value,subs:$('#sb').checked,track:$('#tk').checked,hook:$('#hk').checked,q:$('#q').value};
- if(!job.url)return msg('Lipește linkul.');msg('Se trimite…');
- let r=await put(`jobs/${id}.json`,JSON.stringify(job));if(!r.ok)return msg('Nu pot salva jobul. Verifică tokenul și repo-urile.');
+ if(!S.t)return tab('set');await check();if(!CFG.groq||!CFG.gemini){toast('Lipsesc cheile API. Adaug-le în Setări.');return tab('set')}
+ const id='j'+Date.now(),job={url:$('#u').value.trim(),rules:$('#ru').value,clips:+$('#n').value,min:+$('#mi').value,max:+$('#ma').value,subs:$('#sb').checked,track:$('#tk').checked,hook:$('#hk').checked,fx:$('#fx').checked,cuts:$('#ct').checked,q:$('#q').value};
+ if(!job.url)return toast('Lipește linkul YouTube');CFG.opts={rules:job.rules,clips:job.clips,min:job.min,max:job.max,subs:job.subs,track:job.track,hook:job.hook,fx:job.fx,cuts:job.cuts,q:job.q};put('config.json',JSON.stringify(CFG));$('#gb').disabled=true;
+ let r=await put(`jobs/${id}.json`,JSON.stringify(job));if(!r.ok){$('#gb').disabled=false;return toast('Nu pot salva jobul. Verifică Setări.')}
  r=await api(`/repos/${S.o}/${S.p}/actions/workflows/clip.yml/dispatches`,{method:'POST',body:JSON.stringify({ref:'main',inputs:{job:id}})});
- if(!r.ok)return msg('Nu am putut porni procesarea.');
- const t0=Date.now(),E={cookies:'Cookies YouTube expirate. Schimbă-le în Setări.',download:'Descărcarea a eșuat.',groq:'Eroare Groq (cheie sau limită).',gemini:'Eroare Gemini (cheie sau limită).',nomoments:'Nu am găsit momente valide.'};
- const iv=setInterval(async()=>{const x=await get(`results/${id}.json`);
-  if(x){clearInterval(iv);const j=JSON.parse(x);msg(j.ok?`Gata: ${j.n} clipuri. Vezi Stocare.`:(E[j.code]||'Eșuat: '+j.code))}
-  else msg(`Se procesează… ${Math.round((Date.now()-t0)/60000)} min`)},20000)}
+ if(!r.ok){$('#gb').disabled=false;return toast('Nu am putut porni procesarea.')}watch(id,Date.now())}
+function watch(id,t0){L.job=id;L.t0=t0;$('#prog').hidden=false;$('#pb').hidden=true;$('#bi').className='on';$('#bi').style.width='2%';$('#pp').textContent='2%';$('#pt').textContent='În coadă la GitHub…';$('#gb').disabled=true;clearInterval(T);
+ T=setInterval(async()=>{
+  const x=await get(`results/${id}.json`);if(x)return end(JSON.parse(x));
+  const p=await get(`progress/${id}.json`);if(p){const j=JSON.parse(p);$('#bi').style.width=j.pct+'%';$('#pp').textContent=j.pct+'%';$('#pt').textContent=j.text}
+  const r=await api(`/repos/${S.o}/${S.p}/actions/runs?event=workflow_dispatch&per_page=10`),w=((await r.json()).workflow_runs||[]).find(q=>q.display_title==id);
+  if(w&&w.status=='completed'&&w.conclusion!='success'){clearInterval(T);L.job='';$('#bi').className='';$('#gb').disabled=false;$('#pp').textContent='✗';$('#pt').innerHTML=`Procesarea a picat. <a href="${w.html_url}" target="_blank">Vezi eroarea</a>`}
+  else if(w&&w.status=='in_progress'&&!p)$('#pt').textContent='Pregătesc serverul (instalări)…'},5000)}
+function end(j){clearInterval(T);L.job='';$('#bi').className='';$('#gb').disabled=false;
+ if(j.ok){$('#bi').style.width='100%';$('#pp').textContent='100%';$('#pt').textContent=`Gata: ${j.n} clipuri`;$('#pb').hidden=false}else{$('#pp').textContent='✗';$('#pt').textContent=E[j.code]||'Eșuat: '+j.code}}
+setInterval(()=>{if(L.job)$('#pe').textContent='Timp scurs: '+fmt(Date.now()-L.t0)},1000);
 const dl=async a=>(await api(R()+'/releases/assets/'+a.id,{headers:{Accept:'application/octet-stream'}})).blob();
 const del=async x=>{await api(R()+'/releases/'+x.id,{method:'DELETE'});await api(R()+'/git/refs/tags/'+x.tag_name,{method:'DELETE'})};
-async function load(){const el=$('#list');el.textContent='Se încarcă…';
- const r=await api(R()+'/releases?per_page=50');if(!r.ok){el.textContent='Verifică Setări.';return}
+async function load(){const el=$('#list');el.innerHTML='<div class="m">Se încarcă…</div>';
+ const r=await api(R()+'/releases?per_page=50');if(!r.ok){el.innerHTML='<div class="no">Verifică Setări.</div>';return}
  let rel=await r.json();const old=rel.filter(x=>Date.now()-new Date(x.created_at)>172800e3);for(const x of old)await del(x);rel=rel.filter(x=>!old.includes(x));el.innerHTML='';
- rel.forEach(x=>{let m=[];try{m=JSON.parse(x.body)}catch{}
-  x.assets.forEach(a=>{const d=document.createElement('div'),t=m.find(q=>q.file==a.name)||{};d.className='card';
-   d.innerHTML=`<b>${esc(t.hook||a.name)}</b><small>${esc(t.reason||'')}</small><div class="row"><button>Vezi</button><button>Salvează</button></div><div class="v"></div>`;
+ rel.forEach(x=>{let m=[];try{m=JSON.parse(x.body)}catch{}const left=Math.max(1,Math.round(48-(Date.now()-new Date(x.created_at))/36e5));
+  x.assets.forEach(a=>{const d=document.createElement('div'),t=m.find(q=>q.file==a.name)||{};d.className='card clip';
+   d.innerHTML=`<b>${esc(t.hook||a.name)}</b><small>${esc(t.reason||'')} · ${t.dur?t.dur+' s · ':''}se șterge în ${left}h</small>${t.desc?`<div class="desc">${esc(t.desc)}</div>`:''}<div class="row"><button>Vezi</button><button>Salvează</button>${t.desc?'<button>Copiază text</button>':''}</div><div class="v"></div>`;
    const [b1,b2]=d.querySelectorAll('button');
-   b1.onclick=async()=>{d.querySelector('.v').innerHTML=`<video controls playsinline src="${URL.createObjectURL(await dl(a))}"></video>`};
+   b1.onclick=async()=>{b1.textContent='Se încarcă…';d.querySelector('.v').innerHTML=`<video controls playsinline src="${URL.createObjectURL(await dl(a))}"></video>`;b1.textContent='Vezi'};
    b2.onclick=async()=>{const bl=await dl(a),f=new File([bl],a.name,{type:'video/mp4'});navigator.canShare&&navigator.canShare({files:[f]})?navigator.share({files:[f]}):Object.assign(document.createElement('a'),{href:URL.createObjectURL(bl),download:a.name}).click()};
+   const b3=d.querySelectorAll('button')[2];if(b3)b3.onclick=()=>{navigator.clipboard.writeText((t.hook?t.hook+'\n':'')+t.desc);toast('Text copiat')};
    el.append(d)})});
- if(!el.children.length)el.textContent='Niciun clip.'}
-async function clr(){if(!confirm('Ștergi toate clipurile?'))return;for(const x of await(await api(R()+'/releases?per_page=100')).json())await del(x);load()}
-async function prefill(){$('#s_o').value=S.o||'';$('#s_t').value=S.t||'';$('#s_p').value=S.p||'';$('#s_v').value=S.v||'';if(!S.t)return;const c=await get('config.json');if(c){const j=JSON.parse(c);$('#s_g').value=j.groq||'';$('#s_m').value=j.gemini||''}}
-async function save(){S={o:$('#s_o').value.trim(),t:$('#s_t').value.trim(),p:$('#s_p').value.trim()||'klipro',v:$('#s_v').value.trim()||'klipro-storage'};L.k=JSON.stringify(S);
- let r=await put('config.json',JSON.stringify({groq:$('#s_g').value.trim(),gemini:$('#s_m').value.trim()}));
- const c=$('#s_c').value.trim();if(c&&r.ok)r=await put('cookies.txt',c+'\n');
- $('#sst').textContent=r.ok?'Salvat ✓':'Eroare: verifică tokenul și numele repo-urilor.';$('#s_c').value=''}
+ if(!el.children.length)el.innerHTML='<div class="m">Niciun clip încă.</div>'}
+async function clr(){if(!confirm('Ștergi toate clipurile?'))return;for(const x of await(await api(R()+'/releases?per_page=100')).json())await del(x);load();toast('Șterse')}
+function fill(){['o','t','p','v'].forEach(k=>$('#s_'+k).value=S[k]||'')}
+async function check(){if(!S.t){$('#chk').innerHTML='<div class="no">Completează conectarea.</div>';return}const o=[];let r=await api(R());
+ if(r.ok){o.push(['Repo privat găsit',1]);if(!(await r.json()).private)o.push(['ATENȚIE: repo-ul e public. Fă-l privat.',0])}else o.push(['Repo privat negăsit sau token greșit',0]);
+ CFG=JSON.parse(await get('config.json')||'{}');if(!window._ap&&CFG.opts){window._ap=1;const q2=CFG.opts;$('#ru').value=q2.rules||'';$('#n').value=q2.clips||5;$('#mi').value=q2.min||40;$('#ma').value=q2.max||60;$('#sb').checked=q2.subs!==false;$('#tk').checked=q2.track!==false;$('#hk').checked=q2.hook!==false;$('#fx').checked=q2.fx!==false;$('#ct').checked=q2.cuts!==false;$('#q').value=q2.q||'1080'}o.push([CFG.groq?'Cheie Groq salvată':'Cheie Groq lipsă',!!CFG.groq]);o.push([CFG.gemini?'Cheie Gemini salvată':'Cheie Gemini lipsă',!!CFG.gemini]);
+ const c=await api(`${R()}/commits?path=cookies.txt&per_page=1`),cj=c.ok?await c.json():[];o.push([cj.length?'Cookies salvate ('+new Date(cj[0].commit.author.date).toLocaleDateString('ro')+')':'Cookies lipsă',!!cj.length]);
+ $('#chk').innerHTML=o.map(x=>`<div class="${x[1]?'ok':'no'}">${x[1]?'✓':'✗'} ${x[0]}</div>`).join('');if(document.activeElement.id!='s_g'&&document.activeElement.id!='s_m'){$('#s_g').value=CFG.groq||'';$('#s_m').value=CFG.gemini||''}}
+function saveConn(){S={o:$('#s_o').value.trim(),t:$('#s_t').value.trim(),p:$('#s_p').value.trim()||'klipro',v:$('#s_v').value.trim()||'klipro-storage'};L.k=JSON.stringify(S);toast('Conexiune salvată');check()}
+function exp(){navigator.clipboard.writeText(btoa(JSON.stringify(S)));toast('Cod copiat')}
+function imp(){try{S=JSON.parse(atob($('#code').value.trim()));L.k=JSON.stringify(S);fill();$('#code').value='';toast('Conectat ✓');check()}catch{toast('Cod invalid')}}
+async function saveKeys(){CFG=JSON.parse(await get('config.json')||'{}');CFG.groq=$('#s_g').value.trim();CFG.gemini=$('#s_m').value.trim();const r=await put('config.json',JSON.stringify(CFG));toast(r.ok?'Chei salvate ✓':'Eroare la salvare');check()}
+async function saveCk(){const c=$('#s_c').value.trim();if(!c)return toast('Lipește cookies');const r=await put('cookies.txt',c+'\n');toast(r.ok?'Cookies salvate ✓':'Eroare la salvare');$('#s_c').value='';check()}
+fill();if(!S.t)tab('set');else{check();if(L.job)watch(L.job,+L.t0)}
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 </script></body></html>

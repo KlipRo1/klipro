@@ -1,45 +1,57 @@
 import os, sys, json, glob, time, subprocess as sp, requests, cv2, numpy as np
 JF, CF, CK, OUT = sys.argv[1:5]
 J = json.load(open(JF)); C = json.load(open(CF))
-for v in C.values():
+for v in (C.get('groq'), C.get('gemini')):
     if v: print('::add-mask::' + v)
 URL = J['url']; N = int(J.get('clips', 5)); LO = int(J.get('min', 40)); HI = int(J.get('max', 60))
 Q = 720 if J.get('q') == '720' else 1080
 OH = 1920 if Q == 1080 else 1280; OW = OH * 9 // 16
 os.makedirs(OUT, exist_ok=True)
+import base64
+JOB = os.path.basename(JF)[:-5]
+def prog(p, t):
+    print(f'[{p}%] {t}', flush=True)
+    try:
+        u = f"https://api.github.com/repos/{os.environ.get('OWNER')}/klipro-storage/contents/progress/{JOB}.json"; h = {'Authorization': 'Bearer ' + os.environ.get('STORAGE_TOKEN', '')}
+        g = requests.get(u, headers=h, timeout=20); sha = g.json().get('sha') if g.ok else None
+        requests.put(u, headers=h, json={'message': 'p', 'content': base64.b64encode(json.dumps({'pct': p, 'text': t}).encode()).decode(), 'sha': sha}, timeout=20)
+    except Exception as e: print('prog', e)
 
 def fail(code, msg=''):
     json.dump({'ok': False, 'code': code, 'msg': msg[-300:]}, open(OUT + '/result.json', 'w')); sys.exit(1)
 
-ck = ['--cookies', CK] if os.path.exists(CK) and os.path.getsize(CK) > 20 else []
-def yt(a): return sp.run(['yt-dlp', '--js-runtimes', 'node', '--no-playlist', '--no-warnings'] + ck + a + [URL], capture_output=True, text=True)
+def yt(a, cf=CK):
+    c = ['--cookies', cf] if os.path.exists(cf) and os.path.getsize(cf) > 20 else []
+    return sp.run(['yt-dlp', '--js-runtimes', 'node', '--no-playlist', '--no-warnings', '-4'] + c + a + [URL], capture_output=True, text=True)
 
 # 1. audio -> mono mp3 chunks of 20 min (Groq limit 25 MB)
-p = yt(['-f', 'ba/b', '-o', 'a.%(ext)s'])
+prog(3, 'Descarc audiul din YouTube'); p = yt(['-f', 'ba/b', '-o', 'a.%(ext)s'])
 if p.returncode: fail('cookies' if ('Sign in' in p.stderr or 'not a bot' in p.stderr) else 'download', p.stderr)
 sp.run(['ffmpeg', '-y', '-v', 'error', '-i', glob.glob('a.*')[0], '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'libmp3lame', '-b:a', '24k', '-f', 'segment', '-segment_time', '1200', 'c%03d.mp3'], check=True)
 
 # 2. transcript with word timestamps (Groq Whisper, romana)
-W = []
-for i, f in enumerate(sorted(glob.glob('c*.mp3'))):
+W = []; CH = sorted(glob.glob('c*.mp3')); prog(15, 'Transcriu în română')
+for i, f in enumerate(CH):
     for _ in range(4):
         r = requests.post('https://api.groq.com/openai/v1/audio/transcriptions', headers={'Authorization': 'Bearer ' + C['groq']}, files={'file': open(f, 'rb')},
                           data={'model': 'whisper-large-v3', 'language': 'ro', 'response_format': 'verbose_json', 'timestamp_granularities[]': 'word'}, timeout=300)
         if r.status_code != 429: break
         time.sleep(30)
     if r.status_code != 200: fail('groq', r.text)
+    prog(15 + int(20 * (i + 1) / len(CH)), f'Transcriu partea {i + 1}/{len(CH)}')
     W += [(w['word'].strip(), w['start'] + i * 1200, w['end'] + i * 1200) for w in r.json().get('words', [])]
 if not W: fail('download', 'transcript gol')
 T = '\n'.join(f"[{int(W[i][1])}] " + ' '.join(x[0] for x in W[i:i + 14]) for i in range(0, len(W), 14))
 
 # 3. Gemini alege momentele
-P = f"""Esti editor de clipuri scurte. Mai jos e transcriptul in romana, cu timp in secunde [t].
-Alege cele mai bune {N} momente. Fiecare: intre {LO} si {HI} secunde, incepe si se termina la limite de propozitie, are sens singur si un inceput puternic (fara introduceri sau incheieri).
-Reguli de campanie (clipul NU are voie sa le incalce): {J.get('rules') or 'nu exista'}
-Raspunde DOAR cu JSON: [{{"start":sec,"end":sec,"hook":"max 8 cuvinte, romana, fara emoji","reason":"scurt","score":1-10,"violates":true/false}}]
+P = f"""Ești editor expert de shorts (TikTok, Reels, YouTube Shorts). Mai jos e transcriptul în română, cu timp în secunde [t].
+Alege cele mai bune {N} momente. Fiecare: între {LO} și {HI} secunde, începe și se termină la limite de propoziție.
+Criterii: 1) începe direct cu ideea (afirmație, întrebare sau conflict care prinde în 3 secunde; fără „salut", „deci", „ok" sau introduceri); 2) are sens singur, fără context; 3) ultima propoziție e concluzia sau punchline-ul, ca omul să reia clipul; 4) emoție, surpriză, opinie tăioasă sau cifră concretă; evită digresiuni și momente fără energie.
+Reguli de campanie (clipul NU are voie să le încalce): {J.get('rules') or 'nu există'}
+Răspunde DOAR cu JSON: [{{"start":sec,"end":sec,"hook":"max 8 cuvinte, română, curiozitate sau afirmație îndrăzneață, adevărată, fără emoji","desc":"descriere de postare, 1-2 propoziții + 3-5 hashtaguri","reason":"scurt","score":1-10,"violates":true/false,"emph":[max 3 secunde absolute ale replicilor cele mai puternice],"keys":[max 6 cuvinte cheie din clip, exact cum apar în transcript]}}]
 Transcript:
 {T}"""
-txt = None
+prog(38, 'AI alege cele mai bune momente'); txt = None
 for m in os.environ.get('GM', 'gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite').split(','):
     r = requests.post(f'https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent', headers={'x-goog-api-key': C['gemini']},
                       json={'contents': [{'parts': [{'text': P}]}], 'generationConfig': {'responseMimeType': 'application/json'}}, timeout=300)
@@ -56,60 +68,130 @@ for c in sorted(L, key=lambda c: -c.get('score', 0)):
     cl.append({**c, 'start': s, 'end': e})
 cl = cl[:N]
 if not cl: fail('nomoments')
+prog(45, f'{len(cl)} momente alese, încep randarea')
 
 # 4. subtitrari + hook (ASS)
 HDR = ("[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\n[V4+ Styles]\nFormat: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding\n"
-       "Style: S,DejaVu Sans,78,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,6,0,2,60,60,520,1\n"
-       "Style: H,DejaVu Sans,62,&H00FFFFFF,&H00FFFFFF,&H002E1DE1,&H00000000,-1,0,0,0,100,100,0,0,3,16,0,8,70,70,170,1\n"
+       "Style: S,Montserrat,64,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,6,0,2,150,150,640,1\n"
+       "Style: H,Montserrat,56,&H00FFFFFF,&H00FFFFFF,&H002E1DE1,&H00000000,-1,0,0,0,100,100,0,0,3,16,0,8,120,120,300,1\n"
        "[Events]\nFormat: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text\n")
 def tm(t): return f"{int(t // 3600)}:{int(t % 3600 // 60):02d}:{t % 60:05.2f}"
-def ass(c, t0, d):
-    s = HDR
-    if J.get('hook', True) and c.get('hook'): s += f"Dialogue: 0,{tm(.2)},{tm(3.2)},H,,0,0,0,,{{\\fad(200,300)}}{c['hook'].upper()}\n"
+def fm(j, x, k, fx, ks):
+    u = x[0].upper()
+    if j == k: return '{\\c&H00FFFF&' + ('\\fscx118\\fscy118\\t(0,140,\\fscx100\\fscy100)' if fx else '') + '}' + u + '{\\r}'
+    return ('{\\c&H5A5AFF&}' + u + '{\\r}') if (fx and x[0].lower().strip('.,!?') in ks) else u
+def groups(CW):
+    G = []; cur = []
+    for x in CW:
+        if cur and (len(cur) >= 3 or sum(len(z[0]) for z in cur) + len(x[0]) > 18): G.append(cur); cur = []
+        cur.append(x)
+    if cur: G.append(cur)
+    return G
+def ass(c, CW, d):
+    fx = J.get('fx', True); ks = {k.lower().strip('.,!?') for k in c.get('keys', []) if isinstance(k, str)}; s = HDR
+    if J.get('hook', True) and c.get('hook'):
+        s += f"Dialogue: 0,{tm(0)},{tm(3.1)},H,,0,0,0,,{{\\fad(100,300)" + ("\\fscx70\\fscy70\\t(0,200,\\fscx100\\fscy100)" if fx else "") + f"}}{c['hook'].upper()}\n"
     if J.get('subs', True):
-        cw = [w for w in W if t0 <= w[1] < t0 + d]
-        for g in range(0, len(cw), 3):
-            G = cw[g:g + 3]
+        for G in groups(CW):
             for k, w in enumerate(G):
-                a = w[1] - t0; b = (G[k + 1][1] if k + 1 < len(G) else w[2]) - t0
-                tx = ' '.join(('{\\c&H00FFFF&}' + x[0].upper() + '{\\c&HFFFFFF&}') if j == k else x[0].upper() for j, x in enumerate(G))
-                s += f"Dialogue: 0,{tm(a)},{tm(b)},S,,0,0,0,,{tx}\n"
+                b = G[k + 1][1] if k + 1 < len(G) else w[2]
+                s += f"Dialogue: 0,{tm(w[1])},{tm(b)},S,,0,0,0,,{' '.join(fm(j, x, k, fx, ks) for j, x in enumerate(G))}\n"
     return s
 
-# 5. randare: doar secventa clipului, crop 9:16 cu tracking neted
-def render(i, c):
-    t0 = c['start']; d = c['end'] - t0; s0 = max(0, t0 - 3); pad = t0 - s0
-    p = yt(['-f', f'bv*[height<={Q}]+ba/b[height<={Q}]', '--download-sections', f'*{s0:.2f}-{c["end"] + 1:.2f}', '--force-keyframes-at-cuts', '--merge-output-format', 'mp4', '-o', f'seg{i}.%(ext)s'])
-    assert p.returncode == 0, p.stderr[-200:]
-    cap = cv2.VideoCapture(f'seg{i}.mp4'); fps = cap.get(5) or 30; w = int(cap.get(3)); h = int(cap.get(4))
-    cw = min(w, int(h * 9 / 16) // 2 * 2); sk = int(pad * fps); n = int(d * fps); xs = np.full(n, w / 2)
-    if J.get('track', True):
-        fc = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml'); pts = []
-        for f in range(sk + n):
-            if not cap.grab(): break
-            if f >= sk and (f - sk) % 6 == 0:
-                _, fr = cap.retrieve(); g = cv2.cvtColor(cv2.resize(fr, (w // 2, h // 2)), cv2.COLOR_BGR2GRAY)
-                r = fc.detectMultiScale(g, 1.2, 5, minSize=(30, 30))
-                if len(r): x, y, ww, hh = max(r, key=lambda q: q[2]); pts.append((f - sk, (x + ww / 2) * 2))
-        if pts:
-            xs = np.interp(range(n), [q[0] for q in pts], [q[1] for q in pts]); k = int(fps * 1.5) | 1
-            xs = np.convolve(np.pad(xs, k // 2, mode='edge'), np.ones(k) / k, mode='valid')
-        cap.release(); cap = cv2.VideoCapture(f'seg{i}.mp4')
-    for _ in range(sk): cap.grab()
-    open(f'c{i}.ass', 'w').write(ass(c, t0, d))
-    pr = sp.Popen(['ffmpeg', '-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-s', f'{OW}x{OH}', '-framerate', str(fps), '-i', '-', '-ss', str(pad), '-t', str(d), '-i', f'seg{i}.mp4',
-                   '-map', '0:v', '-map', '1:a?', '-vf', f'unsharp=5:5:0.5,ass=c{i}.ass', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-shortest', f'{OUT}/clip{i + 1}.mp4'], stdin=sp.PIPE)
-    for j in range(n):
-        ok, fr = cap.read()
-        if not ok: break
-        x = int(min(max(xs[j] - cw / 2, 0), w - cw))
-        pr.stdin.write(cv2.resize(fr[:, x:x + cw], (OW, OH), interpolation=cv2.INTER_LANCZOS4).tobytes())
-    pr.stdin.close(); pr.wait()
+# pauze taiate (jump cuts) din timestamp-urile cuvintelor
+GAP = 0.4; EDGE = 0.1
+def keeps(t0, t1, s0, fps):
+    ws = [w for w in W if w[1] >= t0 - 0.01 and w[2] <= t1 + 0.05]; K = []; a = t0 - 0.1
+    if J.get('cuts', True):
+        for p, q in zip(ws, ws[1:]):
+            if q[1] - p[2] > GAP: K.append((a, p[2] + EDGE)); a = q[1] - EDGE
+    K.append((a, t1 + 0.2)); sn = lambda t: round((t - s0) * fps) / fps
+    return [(sn(a), sn(b)) for a, b in K if sn(b) - sn(a) >= 2 / fps]
+def beats(CW, S0, D):
+    B = sorted({0.0, *S0, D}); out = [B[0]]
+    for nx in B[1:]:
+        while nx - out[-1] > 4.2:
+            tgt = out[-1] + 3.3; cand = [x[1] for x in CW if out[-1] + 2.3 <= x[1] <= out[-1] + 4.2]
+            out.append(min(cand, key=lambda z: abs(z - tgt)) if cand else tgt)
+        out.append(nx)
+    return out
+def tmap(K):
+    st = []; c = 0
+    for a, b in K: st.append(c); c += b - a
+    def m(t):
+        for (a, b), s in zip(K, st):
+            if a - 1e-6 <= t <= b + 1e-6: return s + t - a
+    return m, c, st
+def xexpr(pts, X0):
+    if not pts: return X0
+    X = f'{pts[-1][1]:.1f}'
+    for (ta, xa), (tb, xb) in reversed(list(zip(pts, pts[1:]))):
+        if tb - ta > 1e-3: X = f'if(lt(t,{tb:.3f}),{xa:.1f}+({xb - xa:.1f})*(t-{ta:.3f})/{tb - ta:.3f},{X})'
+    return f'if(lt(t,{pts[0][0]:.3f}),{pts[0][1]:.1f},{X})'
+def fgraph(K, X, Z, cw, h, i):
+    n = len(K); p = ''
+    for k, (a, b) in enumerate(K): p += f"movie=seg{i}.mp4:seek_point={max(0, a - 0.5):.3f}:streams=dv+da[mv{k}][ma{k}];[mv{k}]trim=start={a:.4f}:end={b:.4f},setpts=PTS-STARTPTS[v{k}];[ma{k}]atrim=start={a:.4f}:end={b:.4f},asetpts=PTS-STARTPTS,afade=t=in:d=0.01,afade=t=out:st={b - a - 0.01:.4f}:d=0.01[a{k}];"
+    p += ''.join(f'[v{k}][a{k}]' for k in range(n)) + f'concat=n={n}:v=1:a=1[vc][ac0];[ac0]loudnorm=I=-14:TP=-1.5:LRA=9[ac];'
+    sc = f"scale=w='trunc({OW}*{Z}/2)*2':h='trunc({OH}*{Z}/2)*2':eval=frame:flags=lanczos,crop={OW}:{OH}" if Z else f'scale={OW}:{OH}:flags=lanczos'
+    return p + f"[vc]crop={cw}:{h}:'{X}':0,{sc},unsharp=5:5:0.5,ass=c{i}.ass[vo]"
 
-meta = []
-for i, c in enumerate(cl):
+# 5. randare: ffmpeg (tracking, taieri, zoom, subtitrari) multi-thread, clipuri in paralel
+from concurrent.futures import ThreadPoolExecutor
+import shutil, threading
+done = [0]; lock = threading.Lock(); YU = None
+if J.get('track', True):
     try:
-        render(i, c); meta.append({'file': f'clip{i + 1}.mp4', 'hook': c.get('hook', ''), 'reason': c.get('reason', ''), 'score': c.get('score')})
-    except Exception as e: print('clip', i + 1, 'esuat:', e)
+        bb = requests.get('https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx', timeout=60).content
+        if len(bb) > 100000: open('yunet.onnx', 'wb').write(bb); cv2.FaceDetectorYN.create('yunet.onnx', '', (320, 320), 0.6, 0.3, 5000); YU = 'yunet.onnx'
+    except Exception as e: YU = None; print('YuNet indisponibil, folosesc Haar:', e)
+def render(i, c):
+    t0 = c['start']; s0 = max(0, t0 - 3); pad = t0 - s0; cf = f'ck{i}.txt'
+    if os.path.exists(CK): shutil.copy(CK, cf)
+    p = yt(['-f', f'bv*[height<={Q}]+ba/b[height<={Q}]', '--download-sections', f'*{s0:.2f}-{c["end"] + 1:.2f}', '--force-keyframes-at-cuts', '--merge-output-format', 'mp4', '-o', f'seg{i}.%(ext)s'], cf)
+    assert p.returncode == 0, p.stderr[-200:]
+    f = f'seg{i}.mp4'
+    st = json.loads(sp.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height,r_frame_rate', '-of', 'json', f], capture_output=True, text=True).stdout)['streams'][0]
+    w, h = st['width'], st['height']; fa, fb = st['r_frame_rate'].split('/'); fps = float(fa) / float(fb)
+    K = keeps(t0, c['end'], s0, fps); m, D, S0 = tmap(K)
+    cw = min(w, int(h * 9 / 16) // 2 * 2); mx = w - cw; pts = []
+    if J.get('track', True):
+        sw = 480; sh = int(h * sw / w) // 2 * 2
+        raw = sp.run(['ffmpeg', '-v', 'error', '-ss', str(pad), '-t', str(c['end'] - t0), '-i', f, '-vf', f'fps=3,scale={sw}:{sh}', '-pix_fmt', 'bgr24', '-f', 'rawvideo', '-'], capture_output=True).stdout
+        fs = sw * sh * 3; xs = []
+        det = cv2.FaceDetectorYN.create(YU, '', (sw, sh), 0.6, 0.3, 5000) if YU else cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
+        if not YU and det.empty(): det = None
+        for k in range(len(raw) // fs if det is not None else 0):
+            im = np.frombuffer(raw, np.uint8, fs, k * fs).reshape(sh, sw, 3)
+            if YU: r = det.detect(im)[1]; r = [] if r is None else r
+            else: r = det.detectMultiScale(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY), 1.2, 5, minSize=(14, 14))
+            if len(r): q = max(r, key=lambda z: z[2]); xs.append((q[0] + q[2] / 2) * w / sw)
+            else: xs.append(None)
+        if any(x is not None for x in xs):
+            last = next(x for x in xs if x is not None); y = []
+            for x in xs: last = last if x is None else x; y.append(last)
+            k = 7; y = np.convolve(np.pad(np.array(y), k // 2, mode='edge'), np.ones(k) / k, mode='valid')
+            y = np.clip(y - cw / 2, 0, mx)[::2]
+            pts = [(m(pad + 2 * j / 3), float(y[j])) for j in range(len(y))]; pts = [q for q in pts if q[0] is not None]
+    X = xexpr(pts, f'{mx / 2:.1f}'); fx = J.get('fx', True)
+    CW = [(x[0], m(x[1] - s0), m(x[2] - s0)) for x in W if t0 <= x[1] and x[2] <= c['end'] + 0.05]
+    CW = [(u, a, b if b is not None else a + 0.2) for u, a, b in CW if a is not None]
+    Z = None
+    if fx:
+        bs = beats(CW, S0, D); zs = [f'between(t,{bs[k]:.3f},{bs[k + 1]:.3f})' for k in range(1, len(bs) - 1, 2)]
+        em = [m(e - s0) for e in c.get('emph', []) if isinstance(e, (int, float))]
+        em = [e for e in em if e is not None and 0.3 < e < D - 0.3 and all(abs(e - b) > 0.5 for b in bs)][:3]
+        pl = '+'.join(f'max(0,1-abs(t-{e:.2f})/0.5)' for e in em)
+        Z = f'(1+0.02*t/{D:.2f}' + (f'+0.05*({"+".join(zs)})' if zs else '') + (f'+0.05*({pl})' if em else '') + ')'
+    open(f'c{i}.ass', 'w').write(ass(c, CW, D)); open(f'fg{i}.txt', 'w').write(fgraph(K, X, Z, cw, h, i))
+    sp.run(['ffmpeg', '-y', '-v', 'error', '-f', 'lavfi', '-i', 'anullsrc=d=0.1', '-filter_complex_script', f'fg{i}.txt', '-map', '[vo]', '-map', '[ac]', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', f'{OUT}/clip{i + 1}.mp4'], check=True)
+    with lock: done[0] += 1; prog(45 + int(52 * done[0] / len(cl)), f'{done[0]}/{len(cl)} clipuri gata')
+    return D
+
+def job(a):
+    i, c = a
+    try: dd = render(i, c); return {'file': f'clip{i + 1}.mp4', 'hook': c.get('hook', ''), 'desc': c.get('desc', ''), 'reason': c.get('reason', ''), 'score': c.get('score'), 'dur': round(dd, 1)}
+    except Exception as e: print('clip', i + 1, 'esuat:', e); return None
+with ThreadPoolExecutor(3) as ex: meta = [m for m in ex.map(job, enumerate(cl)) if m]
+prog(99, 'Încarc clipurile în Stocare')
 json.dump(meta, open(OUT + '/meta.json', 'w'), ensure_ascii=False)
 json.dump({'ok': bool(meta), 'code': '' if meta else 'render', 'n': len(meta)}, open(OUT + '/result.json', 'w'))
