@@ -21,11 +21,28 @@ jobs:
           python-version: '3.12'
       - name: install
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
-          pip install -q -U "yt-dlp[default]" bgutil-ytdlp-pot-provider requests opencv-python-headless numpy
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-montserrat
+          pip install -q -U "yt-dlp[default]" bgutil-ytdlp-pot-provider requests opencv-python-headless==4.10.0.84 numpy
           docker run -d --init -p 4416:4416 brainicism/bgutil-ytdlp-pot-provider
       - name: clip
+        env:
+          STORAGE_TOKEN: ${{ secrets.STORAGE_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
         run: python pipeline.py storage/jobs/${{ inputs.job }}.json storage/config.json storage/cookies.txt out || true
+      - name: need-warp
+        id: w
+        run: |
+          if grep -qE '"code": "(cookies|download|render)"' out/result.json 2>/dev/null; then echo go=1 >> $GITHUB_OUTPUT; else echo go=0 >> $GITHUB_OUTPUT; fi
+      - uses: viperadnan-git/setup-warp@v1
+        if: steps.w.outputs.go == '1'
+      - name: clip-warp
+        if: steps.w.outputs.go == '1'
+        env:
+          STORAGE_TOKEN: ${{ secrets.STORAGE_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          rm -rf out a.* c*.mp3 seg* c*.ass ck*.txt
+          python pipeline.py storage/jobs/${{ inputs.job }}.json storage/config.json storage/cookies.txt out || true
       - name: publish
         if: always()
         env:
