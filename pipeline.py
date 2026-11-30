@@ -20,12 +20,20 @@ def prog(p, t):
 def fail(code, msg=''):
     json.dump({'ok': False, 'code': code, 'msg': msg[-300:]}, open(OUT + '/result.json', 'w')); sys.exit(1)
 
-def yt(a, cf=CK):
-    c = ['--cookies', cf] if os.path.exists(cf) and os.path.getsize(cf) > 20 else []
-    return sp.run(['yt-dlp', '--js-runtimes', 'node', '--no-playlist', '--no-warnings', '-4'] + c + a + [URL], capture_output=True, text=True)
+CL = ['tv_samsung,visionos,web', 'android_vr', 'default,mweb']
+def yt(a, cf=CK, cl=None):
+    c = ['--cookies', cf] if os.environ.get('USE_COOKIES', '0') == '1' and os.path.exists(cf) and os.path.getsize(cf) > 20 else []
+    ex = ['--extractor-args', 'youtube:player_client=' + cl] if cl else []
+    return sp.run(['yt-dlp', '--js-runtimes', 'node', '--no-playlist', '--no-warnings', '-4'] + c + ex + a + [URL], capture_output=True, text=True)
+def hok(f):
+    try: return int(sp.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=height', '-of', 'csv=p=0', f], capture_output=True, text=True).stdout.strip() or 0) >= min(Q, 720)
+    except Exception: return False
 
 # 1. audio -> mono mp3 chunks of 20 min (Groq limit 25 MB)
-prog(3, 'Descarc audiul din YouTube'); p = yt(['-f', 'ba/b', '-o', 'a.%(ext)s'])
+prog(3, 'Descarc audiul din YouTube')
+for cl in CL + [None]:
+    p = yt(['-f', 'ba/b', '-o', 'a.%(ext)s'], CK, cl)
+    if p.returncode == 0: break
 if p.returncode: fail('cookies' if ('Sign in' in p.stderr or 'not a bot' in p.stderr) else 'download', p.stderr)
 sp.run(['ffmpeg', '-y', '-v', 'error', '-i', glob.glob('a.*')[0], '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'libmp3lame', '-b:a', '24k', '-f', 'segment', '-segment_time', '1200', 'c%03d.mp3'], check=True)
 
@@ -71,31 +79,45 @@ if not cl: fail('nomoments')
 prog(45, f'{len(cl)} momente alese, încep randarea')
 
 # 4. subtitrari + hook (ASS)
-HDR = ("[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\n[V4+ Styles]\nFormat: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding\n"
-       "Style: S,Montserrat,64,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,6,0,2,150,150,640,1\n"
-       "Style: H,Montserrat,56,&H00FFFFFF,&H00FFFFFF,&H002E1DE1,&H00000000,-1,0,0,0,100,100,0,0,3,16,0,8,120,120,300,1\n"
-       "[Events]\nFormat: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text\n")
+CAPS = {
+    'clasic':  dict(sz=64, b=-1, prim='&H00FFFFFF', sec='&H00FFFFFF', oc='&H00000000', ol=6, sh=0, up=1, mw=3, mc=18, cur='&H00FFFF&', pop=118, key='&H5A5AFF&'),
+    'hormozi': dict(sz=76, b=-1, prim='&H00FFFFFF', sec='&H00FFFFFF', oc='&H00000000', ol=9, sh=3, up=1, mw=2, mc=14, cur='&H00FF66&', pop=125, key='&H00D7FF&'),
+    'pop':     dict(sz=108, b=-1, prim='&H00FFFFFF', sec='&H00FFFFFF', oc='&H00000000', ol=10, sh=0, up=1, mw=1, mc=99, cur='&H00FFFFFF&', pop=135, key='&H00E1FF&', mv=560),
+    'karaoke': dict(sz=58, b=-1, prim='&H0000E1FF', sec='&H00FFFFFF', oc='&H00000000', ol=5, sh=0, up=1, mw=4, mc=26, cur=None, pop=0, key=None, kar=1),
+    'minimal': dict(sz=56, b=0, prim='&H00FFFFFF', sec='&H00FFFFFF', oc='&H00000000', ol=0, sh=4, up=0, mw=5, mc=30, cur=None, pop=0, key=None),
+    'neon':    dict(sz=62, b=-1, prim='&H00FFFFFF', sec='&H00FFFFFF', oc='&H00FFFF00', ol=3, sh=0, up=1, mw=3, mc=18, cur='&HFF50FF&', pop=0, key=None, glow=1),
+}
+def hdr(st):
+    return ("[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\n[V4+ Styles]\nFormat: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding\n"
+            f"Style: S,Montserrat,{st['sz']},{st['prim']},{st['sec']},{st['oc']},&H96000000,{st['b']},0,0,0,100,100,0,0,1,{st['ol']},{st['sh']},2,150,150,{st.get('mv', 640)},1\n"
+            "Style: H,Montserrat,56,&H00FFFFFF,&H00FFFFFF,&H002E1DE1,&H00000000,-1,0,0,0,100,100,0,0,3,16,0,8,120,120,300,1\n"
+            "[Events]\nFormat: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text\n")
 def tm(t): return f"{int(t // 3600)}:{int(t % 3600 // 60):02d}:{t % 60:05.2f}"
-def fm(j, x, k, fx, ks):
-    u = x[0].upper()
-    if j == k: return '{\\c&H00FFFF&' + ('\\fscx118\\fscy118\\t(0,140,\\fscx100\\fscy100)' if fx else '') + '}' + u + '{\\r}'
-    return ('{\\c&H5A5AFF&}' + u + '{\\r}') if (fx and x[0].lower().strip('.,!?') in ks) else u
-def groups(CW):
+def fm(j, x, k, fx, ks, st):
+    u = x[0].upper() if st['up'] else x[0]
+    if st['cur'] is None: return u
+    if j == k: return '{\\c' + st['cur'] + ('\\fscx' + str(st['pop']) + '\\fscy' + str(st['pop']) + '\\t(0,140,\\fscx100\\fscy100)' if (fx and st['pop']) else '') + '}' + u + '{\\r}'
+    return ('{\\c' + st['key'] + '}' + u + '{\\r}') if (fx and st['key'] and x[0].lower().strip('.,!?') in ks) else u
+def groups(CW, st):
     G = []; cur = []
     for x in CW:
-        if cur and (len(cur) >= 3 or sum(len(z[0]) for z in cur) + len(x[0]) > 18): G.append(cur); cur = []
+        if cur and (len(cur) >= st['mw'] or sum(len(z[0]) for z in cur) + len(x[0]) > st['mc']): G.append(cur); cur = []
         cur.append(x)
     if cur: G.append(cur)
     return G
 def ass(c, CW, d):
-    fx = J.get('fx', True); ks = {k.lower().strip('.,!?') for k in c.get('keys', []) if isinstance(k, str)}; s = HDR
+    st = CAPS.get(J.get('cap'), CAPS['clasic']); fx = J.get('fx', True); ks = {k.lower().strip('.,!?') for k in c.get('keys', []) if isinstance(k, str)}; s = hdr(st)
     if J.get('hook', True) and c.get('hook'):
         s += f"Dialogue: 0,{tm(0)},{tm(3.1)},H,,0,0,0,,{{\\fad(100,300)" + ("\\fscx70\\fscy70\\t(0,200,\\fscx100\\fscy100)" if fx else "") + f"}}{c['hook'].upper()}\n"
     if J.get('subs', True):
-        for G in groups(CW):
+        for G in groups(CW, st):
+            if st.get('kar'):
+                t = ''.join('{\\kf' + str(max(1, round(((G[k + 1][1] if k + 1 < len(G) else w[2]) - w[1]) * 100))) + '}' + (w[0].upper() if st['up'] else w[0]) + ' ' for k, w in enumerate(G)).strip()
+                s += f"Dialogue: 0,{tm(G[0][1])},{tm(G[-1][2] + 0.1)},S,,0,0,0,,{t}\n"; continue
             for k, w in enumerate(G):
                 b = G[k + 1][1] if k + 1 < len(G) else w[2]
-                s += f"Dialogue: 0,{tm(w[1])},{tm(b)},S,,0,0,0,,{' '.join(fm(j, x, k, fx, ks) for j, x in enumerate(G))}\n"
+                if st.get('glow'): s += f"Dialogue: 0,{tm(w[1])},{tm(b)},S,,0,0,0,,{{\\1a&HFF&\\3c&HFFFF00&\\bord9\\blur9}}{' '.join(x[0].upper() for x in G)}\n"
+                s += f"Dialogue: 1,{tm(w[1])},{tm(b)},S,,0,0,0,,{' '.join(fm(j, x, k, fx, ks, st) for j, x in enumerate(G))}\n"
     return s
 
 # pauze taiate (jump cuts) din timestamp-urile cuvintelor
@@ -147,8 +169,15 @@ if J.get('track', True):
 def render(i, c):
     t0 = c['start']; s0 = max(0, t0 - 3); pad = t0 - s0; cf = f'ck{i}.txt'
     if os.path.exists(CK): shutil.copy(CK, cf)
-    p = yt(['-f', f'bv*[height<={Q}]+ba/b[height<={Q}]', '--download-sections', f'*{s0:.2f}-{c["end"] + 1:.2f}', '--force-keyframes-at-cuts', '--merge-output-format', 'mp4', '-o', f'seg{i}.%(ext)s'], cf)
-    assert p.returncode == 0, p.stderr[-200:]
+    ok_ = False
+    for cl in CL + [None]:
+        for z in glob.glob(f'seg{i}.*'): os.remove(z)
+        p = yt(['-f', f'bv*[height<={Q}]+ba/b[height<={Q}]', '--download-sections', f'*{s0:.2f}-{c["end"] + 1:.2f}', '--force-keyframes-at-cuts', '--merge-output-format', 'mp4', '-o', f'seg{i}.%(ext)s'], cf, cl)
+        if p.returncode == 0 and os.path.exists(f'seg{i}.mp4'):
+            if hok(f'seg{i}.mp4'): ok_ = True; break
+            os.replace(f'seg{i}.mp4', f'low{i}.mp4')
+    if not ok_ and os.path.exists(f'low{i}.mp4'): os.replace(f'low{i}.mp4', f'seg{i}.mp4')
+    assert os.path.exists(f'seg{i}.mp4'), p.stderr[-200:]
     f = f'seg{i}.mp4'
     st = json.loads(sp.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height,r_frame_rate', '-of', 'json', f], capture_output=True, text=True).stdout)['streams'][0]
     w, h = st['width'], st['height']; fa, fb = st['r_frame_rate'].split('/'); fps = float(fa) / float(fb)
@@ -184,6 +213,7 @@ def render(i, c):
         Z = f'(1+0.02*t/{D:.2f}' + (f'+0.05*({"+".join(zs)})' if zs else '') + (f'+0.05*({pl})' if em else '') + ')'
     open(f'c{i}.ass', 'w').write(ass(c, CW, D)); open(f'fg{i}.txt', 'w').write(fgraph(K, X, Z, cw, h, i))
     sp.run(['ffmpeg', '-y', '-v', 'error', '-f', 'lavfi', '-i', 'anullsrc=d=0.1', '-filter_complex_script', f'fg{i}.txt', '-map', '[vo]', '-map', '[ac]', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', f'{OUT}/clip{i + 1}.mp4'], check=True)
+    sp.run(['ffmpeg', '-y', '-v', 'error', '-ss', '1.0', '-i', f'{OUT}/clip{i + 1}.mp4', '-frames:v', '1', '-vf', 'scale=360:-2', '-q:v', '4', f'{OUT}/thumb{i + 1}.jpg'])
     with lock: done[0] += 1; prog(45 + int(52 * done[0] / len(cl)), f'{done[0]}/{len(cl)} clipuri gata')
     return D
 
