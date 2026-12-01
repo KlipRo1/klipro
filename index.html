@@ -18,7 +18,7 @@ button{border:0;border-radius:14px;padding:13px 16px;font:inherit;font-weight:70
 .chips input:checked+span{background:#e11d2e14;color:var(--r);box-shadow:inset 0 0 0 1.5px var(--r)}
 .hero{background:linear-gradient(135deg,#d9182a,#ff5a63);color:#fff}.hero h3{color:#ffffffb8}.pl{display:flex;gap:12px;align-items:baseline}.pl b{font-size:40px;line-height:1;font-weight:800}.pl span{opacity:.95}
 .bar{height:12px;background:#ffffff40;border-radius:9px;overflow:hidden;margin:14px 0 8px}.bar i{display:block;height:100%;width:0;border-radius:9px;background:#fff;transition:width .8s}.bar i.on{background:repeating-linear-gradient(45deg,#fff,#fff 10px,#ffd5d8 10px,#ffd5d8 20px);background-size:28px 28px;animation:mv 1s linear infinite}@keyframes mv{to{background-position:28px 0}}
-.hero small{opacity:.85}.hero a{color:#fff}.hero .p{background:#fff;color:var(--r);box-shadow:none;margin-top:14px}
+.hero small{color:#fff;opacity:.92}.hero a{color:#fff}.hero .p{background:#fff;color:var(--r);box-shadow:none;margin-top:14px}
 small,.m{color:var(--mut);font-size:13px}.warn{background:#fff4e5;color:#8a4b00;border-radius:16px;padding:14px;margin-bottom:14px;font-size:14px}
 .sec{padding:14px 0;border-top:1px solid var(--line)}.sec:first-child{border:0}.sh{display:flex;align-items:center;gap:8px;margin-bottom:8px}.tag{margin-left:auto;font-size:12px;font-weight:700;padding:4px 10px;border-radius:20px}.tag.ok{background:#e6f6ec;color:#14833b}.tag.no{background:#fde8ea;color:var(--r)}.tag.opt{background:#f0f0f3;color:var(--mut)}
 .pv{font-family:ui-monospace,Menlo,monospace;color:var(--mut);font-size:14px;background:#f6f6f8;padding:11px 13px;border-radius:12px;margin-bottom:8px}.lnk{background:none;color:var(--r);padding:6px 0}
@@ -44,18 +44,18 @@ details.adv{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}de
 <label class="lbl">Montaj</label><div class="chips"><label><input id="sb" type="checkbox" checked><span>Subtitrări</span></label><label><input id="tk" type="checkbox" checked><span>Face tracking</span></label><label><input id="hk" type="checkbox" checked><span>Text hook</span></label><label><input id="fx" type="checkbox" checked><span>Efecte AI</span></label><label><input id="ct" type="checkbox" checked><span>Taie pauze</span></label></div>
 <button class="p" id="gb" onclick="go()">Generează clipuri</button></div>
 <div class="card hero" id="prog" hidden><h3>Progres real</h3><div class="pl"><b id="pp">0%</b><span id="pt">Pornesc…</span></div><div class="bar"><i id="bi" class="on"></i></div><small id="pe"></small><button class="p" id="pb" hidden onclick="tab('stor')">Vezi clipurile</button></div></div></section>
-<section id="stor" hidden><div class="card" style="display:flex;align-items:center;gap:12px"><div><h3>Stocare</h3><small>Clipurile se șterg automat după 2 zile.</small></div><button class="dark" style="margin-left:auto" onclick="clr()">Șterge tot</button></div><div id="list" class="vgrid"></div></section>
+<section id="stor" hidden><div class="card" style="display:flex;align-items:center;gap:12px"><div><h3>Stocare</h3><small>Clipurile se șterg automat după 2 zile.</small></div><button class="dark" style="margin-left:auto" onclick="clr()">Șterge tot</button></div><div class="card" id="imp" hidden><b>Ai clipuri din versiunea veche.</b><br><small>Importă-le ca să le poți vedea și descărca (timerul de 2 zile pornește din nou).</small><button class="p" onclick="importOld()">Importă clipurile vechi</button></div><div id="list" class="vgrid"></div></section>
 <section id="set" hidden><div class="card"><h3>Conectare GitHub</h3><label class="lbl">Utilizator</label><input id="s_o" autocapitalize="off"><label class="lbl">Token</label><input id="s_t" type="password"><div class="row"><div><label class="lbl">Repo public</label><input id="s_p" placeholder="klipro"></div><div><label class="lbl">Repo privat</label><input id="s_v" placeholder="klipro-storage"></div></div>
 </div>
 <div class="card"><h3>Telefon</h3><small>Deschide aplicația pe laptop, apasă butonul și scanează codul cu camera telefonului. Se conectează singur, fără copiat/lipit.</small><button style="width:100%;margin-top:12px" onclick="qr()">Arată codul QR</button><div id="qrbox"></div></div>
 <div class="card"><h3>Chei API</h3><small>Se salvează în repo-ul privat. Schimbi doar ce alegi, apoi apeși Salvează.</small><div id="secs"></div>
 <details class="adv"><summary>Avansat: cookies YouTube (rezervă)</summary><small>Nu sunt necesare. Se folosesc doar dacă YouTube blochează descărcarea. <b id="ckst"></b></small><textarea id="f_cookies" rows="3" placeholder="Lipește conținutul cookies.txt (opțional)" style="margin-top:10px"></textarea></details></div>
 <div class="card"><button class="p" style="margin-top:0" id="sv" onclick="saveAll()">Salvează</button><div id="sst"></div><div id="chk" class="m" style="margin-top:10px"></div></div></section></main>
-<div id="md" onclick="if(event.target==this)closeM()"><div class="mb"><video id="mv" controls playsinline></video><div class="mi"><h2 id="mt"></h2><small id="mr"></small><div class="desc" id="mdsc"></div><div class="row"><button id="msv" class="p" style="margin:0">Salvează</button><button id="mcp">Copiază text</button></div><button class="lnk" onclick="closeM()" style="margin-top:8px">Închide</button></div></div></div>
+<div id="md" onclick="if(event.target==this)closeM()"><div class="mb"><video id="mv" controls playsinline></video><div class="mi"><h2 id="mt"></h2><small id="mr"></small><small id="mst" style="display:block;margin-top:6px"></small><div class="desc" id="mdsc"></div><div class="row"><button id="msv" class="p" style="margin:0">Salvează</button><button id="mcp">Copiază text</button></div><div class="row" style="margin-top:6px"><a id="mgh" target="_blank" class="lnk" style="padding:10px 0;font-weight:700;text-decoration:none">Deschide în GitHub</a><button class="lnk" onclick="closeM()" style="text-align:right">Închide</button></div></div></div></div>
 <div id="toast"></div>
 <nav class="dock"><button class="on" onclick="tab('clip')"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M10 9l5 3-5 3z"/></svg>Clip</button><button onclick="tab('stor')"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>Stocare</button><button onclick="tab('set')"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Setări</button></nav>
 <script>
-const $=s=>document.querySelector(s),L=localStorage;let S=JSON.parse(L.k||'{}'),CFG={},T,O={clips:'5',len:'40-60',q:'1080',cap:'clasic'},HAS={},PRE={},ED=new Set();
+const $=s=>document.querySelector(s),L=localStorage;let S=JSON.parse(L.k||'{}'),CFG={},T,O={clips:'5',len:'40-60',q:'1080',cap:'simplu'},HAS={},PRE={},ED=new Set();
 const api=(p,o={})=>fetch('https://api.github.com'+p,{...o,headers:{Authorization:'Bearer '+S.t,Accept:'application/vnd.github+json',...o.headers}});
 const R=()=>`/repos/${S.o}/${S.v}`,esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const b64=s=>btoa(unescape(encodeURIComponent(s))),fmt=ms=>{ms=Math.floor(ms/1000);return Math.floor(ms/60)+':'+String(ms%60).padStart(2,'0')},sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -73,7 +73,7 @@ function tab(n){['clip','stor','set'].forEach((x,i)=>{$('#'+x).hidden=x!=n;docum
 document.addEventListener('click',e=>{const b=e.target.closest('.seg button');if(!b)return;setSeg(b.parentElement.dataset.k,b.dataset.v)});
 function setSeg(k,v){O[k]=String(v);[...document.querySelector(`.seg[data-k=${k}]`).children].forEach(x=>x.classList.toggle('on',x.dataset.v==String(v)))}
 async function paste(){try{$('#u').value=(await navigator.clipboard.readText()).trim()}catch{toast('Lipește linkul manual')}}
-const STY=[['clasic','Clasic'],['hormozi','Impact'],['pop','Un cuvânt'],['karaoke','Karaoke'],['minimal','Minimal'],['neon','Neon']];
+const STY=[['simplu','Simplu alb'],['clasic','Clasic'],['hormozi','Impact'],['pop','Un cuvânt'],['karaoke','Karaoke'],['minimal','Minimal'],['neon','Neon']];
 $('#caps').innerHTML=STY.map(s=>`<div class="cs${s[0]==O.cap?' on':''}" data-v="${s[0]}"><video src="prev/${s[0]}.mp4" autoplay loop muted playsinline></video><span>${s[1]}</span></div>`).join('');
 function setCap(v){O.cap=v;document.querySelectorAll('.cs').forEach(x=>x.classList.toggle('on',x.dataset.v==v))}
 $('#caps').onclick=e=>{const c=e.target.closest('.cs');if(c)setCap(c.dataset.v)};
@@ -97,27 +97,27 @@ function watch(id,t0){L.job=id;L.t0=t0;$('#prog').hidden=false;$('#pb').hidden=t
   if(w&&w.status=='completed'&&w.conclusion!='success'){clearInterval(T);L.job='';$('#bi').className='';$('#gb').disabled=false;$('#pp').textContent='✗';$('#pt').innerHTML=`Procesarea a picat. <a href="${w.html_url}" target="_blank">Vezi eroarea</a>`}
   else if(w&&w.status=='in_progress'&&!p)$('#pt').textContent='Pregătesc serverul (instalări)…'},5000)}
 function end(j){clearInterval(T);L.job='';$('#bi').className='';$('#gb').disabled=false;
- if(j.ok){$('#bi').style.width='100%';$('#pp').textContent='100%';$('#pt').textContent=`Gata: ${j.n} clipuri`;$('#pb').hidden=false}else{$('#pp').textContent='✗';$('#pt').textContent=E[j.code]||'Eșuat: '+j.code}}
+ if(j.ok){$('#bi').style.width='100%';$('#pp').textContent='100%';$('#pt').textContent=`Gata: ${j.n} clipuri`;$('#pb').hidden=false;if(j.timing){const t=j.timing,f=k=>fmt((t[k]||0)*1000);$('#pe').textContent=`Total ${f('total')} · audio ${f('descarcare_audio')} · transcriere ${f('transcriere')} · AI ${f('selectie_ai')} · randare ${f('randare')}`}}else{$('#pp').textContent='✗';$('#pt').textContent=E[j.code]||'Eșuat: '+j.code}}
 setInterval(()=>{if(L.job)$('#pe').textContent='Timp scurs: '+fmt(Date.now()-L.t0)},1000);
-const dl=async a=>(await api(R()+'/releases/assets/'+a.id,{headers:{Accept:'application/octet-stream'}})).blob();
-const del=async x=>{await api(R()+'/releases/'+x.id,{method:'DELETE'});await api(R()+'/git/refs/tags/'+x.tag_name,{method:'DELETE'})};
-async function load(){const el=$('#list');el.innerHTML='<div class="m">Se încarcă…</div>';
- const r=await api(R()+'/releases?per_page=50');if(!r.ok){el.innerHTML='<div class="m">Verifică Setări.</div>';return}
- let rel=await r.json();const old=rel.filter(x=>Date.now()-new Date(x.created_at)>172800e3);for(const x of old)await del(x);rel=rel.filter(x=>!old.includes(x));el.innerHTML='';
- rel.forEach(x=>{let m=[];try{m=JSON.parse(x.body)}catch{}const left=Math.max(1,Math.round(48-(Date.now()-new Date(x.created_at))/36e5)),th={};
-  x.assets.forEach(a=>{const q=a.name.match(/^thumb(\d+)\.jpg$/);if(q)th[q[1]]=a});
-  x.assets.forEach(a=>{const q=a.name.match(/^clip(\d+)\.mp4$/);if(!q)return;const t=m.find(z=>z.file==a.name)||{},d=document.createElement('div');d.className='vc';
-   d.innerHTML=`<div class="ph"></div><div class="vb"><b>${esc(t.hook||a.name)}</b><small>${t.dur?t.dur+' s · ':''}se șterge în ${left}h</small></div>`;
-   if(th[q[1]])dl(th[q[1]]).then(bl=>{const i=new Image();i.src=URL.createObjectURL(bl);d.querySelector('.ph').prepend(i)});
-   d.onclick=()=>openM(a,t);el.append(d)})});
- if(!el.children.length)el.innerHTML='<div class="m">Niciun clip încă.</div>'}
-async function openM(a,t){$('#mt').textContent=t.hook||a.name;$('#mr').textContent=[t.reason,t.dur?t.dur+' s':''].filter(Boolean).join(' · ');$('#mdsc').textContent=t.desc||'';$('#mdsc').style.display=t.desc?'block':'none';$('#mcp').style.display=t.desc?'block':'none';
- const v=$('#mv');v.removeAttribute('src');v.poster='';$('#md').classList.add('s');let bl=null;
- $('#msv').onclick=async()=>{bl=bl||await dl(a);const f=new File([bl],a.name,{type:'video/mp4'});navigator.canShare&&navigator.canShare({files:[f]})?navigator.share({files:[f]}):Object.assign(document.createElement('a'),{href:URL.createObjectURL(bl),download:a.name}).click()};
+const ixp=async()=>{const r=await api(`${R()}/contents/index.json?ref=clips`);return r.ok?JSON.parse(decodeURIComponent(escape(atob((await r.json()).content.replace(/\n/g,''))))):{runs:[]}};
+async function blob(sha,run,file,type){const h={headers:{Accept:'application/vnd.github.raw+json'}};let r=await api(`${R()}/git/blobs/${sha}`,h);if(!r.ok)r=await api(`${R()}/contents/${run}/${file}?ref=clips`,h);if(!r.ok)throw new Error('eroare '+r.status);return new Blob([await r.blob()],{type})}
+const dispatchClean=async m=>{const r=await api(`/repos/${S.o}/${S.p}/actions/workflows/clean.yml/dispatches`,{method:'POST',body:JSON.stringify({ref:'main',inputs:{mode:m}})});if(!r.ok)throw new Error(r.status==404?'Lipsește clean.yml din repo-ul public.':explain(r.status))};
+async function load(){const el=$('#list');el.innerHTML='<div class="m">Se încarcă…</div>';const ix=await ixp(),hb=+L.hide||0;el.innerHTML='';let n=0;
+ ix.runs.forEach(run=>{const age=Date.now()-run.ts*1000;if(age>172800e3||run.ts*1000<hb)return;const left=Math.max(1,Math.round(48-age/36e5));
+  run.clips.forEach(t=>{n++;const d=document.createElement('div');d.className='vc';d.innerHTML=`<div class="ph"></div><div class="vb"><b>${esc(t.hook||t.file)}</b><small>${t.dur?t.dur+' s · ':''}se șterge în ${left}h</small></div>`;
+   if(t.tsha)blob(t.tsha,run.id,t.thumb,'image/jpeg').then(bl=>{const i=new Image();i.src=URL.createObjectURL(bl);d.querySelector('.ph').prepend(i)}).catch(()=>{});
+   d.onclick=()=>openM(run,t);el.append(d)})});
+ if(!n)el.innerHTML='<div class="m">Niciun clip încă.</div>';
+ try{const o=await api(R()+'/releases?per_page=1');$('#imp').hidden=!(o.ok&&(await o.json()).length)}catch{}}
+async function openM(run,t){const v=$('#mv');v.removeAttribute('src');$('#mt').textContent=t.hook||t.file;$('#mr').textContent=[t.reason,t.dur?t.dur+' s':''].filter(Boolean).join(' · ');
+ $('#mdsc').textContent=t.desc||'';$('#mdsc').style.display=t.desc?'block':'none';$('#mcp').style.display=t.desc?'block':'none';$('#md').classList.add('s');
+ $('#mgh').href=`https://github.com/${S.o}/${S.v}/blob/clips/${run.id}/${t.file}`;$('#mst').textContent='Se descarcă clipul…';let bl=null;const g=async()=>bl=bl||await blob(t.sha,run.id,t.file,'video/mp4');
+ $('#msv').onclick=async()=>{try{await g();const f=new File([bl],t.file,{type:'video/mp4'});if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f]});else Object.assign(document.createElement('a'),{href:URL.createObjectURL(bl),download:t.file}).click()}catch(e){toast('Nu pot descărca: '+e.message)}};
  $('#mcp').onclick=()=>{navigator.clipboard.writeText((t.hook?t.hook+'\n':'')+(t.desc||''));toast('Text copiat')};
- bl=await dl(a);v.src=URL.createObjectURL(bl);v.play().catch(()=>{})}
+ try{await g();v.src=URL.createObjectURL(bl);$('#mst').textContent='';v.play().catch(()=>{})}catch(e){$('#mst').textContent='Nu am putut încărca clipul în aplicație ('+e.message+'). Folosește Deschide în GitHub.'}}
 function closeM(){const v=$('#mv');v.pause();v.removeAttribute('src');$('#md').classList.remove('s')}
-async function clr(){if(!confirm('Ștergi toate clipurile?'))return;for(const x of await(await api(R()+'/releases?per_page=100')).json())await del(x);load();toast('Șterse')}
+async function clr(){if(!confirm('Ștergi toate clipurile?'))return;try{await dispatchClean('all');L.hide=Date.now();toast('Se șterg… durează ~30 s');load()}catch(e){toast(e.message,5000)}}
+async function importOld(){try{await dispatchClean('import');toast('Import pornit. Revino în 1-2 minute.',5000);$('#imp').hidden=true;setTimeout(load,90000)}catch(e){toast(e.message,5000)}}
 const SEC=[{k:'groq',t:'Cheie Groq'},{k:'gemini',t:'Cheie Gemini'}];
 function renderSec(){$('#secs').innerHTML=SEC.map(s=>{const has=HAS[s.k],ed=ED.has(s.k)||!has;
  return `<div class="sec"><div class="sh"><b>${s.t}</b><span class="tag ${has?'ok':(s.k=='cookies'?'opt':'no')}">${has?'salvat ✓':(s.k=='cookies'?'opțional':'lipsește')}</span></div>`+(ed?(s.area?`<textarea id="f_${s.k}" rows="3" placeholder="Lipește conținutul cookies.txt"></textarea>`:`<input id="f_${s.k}" type="password" autocomplete="off" placeholder="Lipește cheia ${has?'nouă':''}">`)+(has?`<button class="lnk" onclick="cancel('${s.k}')">Anulează</button>`:''):`<div class="pv">${esc(PRE[s.k]||'')}</div><button class="lnk" onclick="edit('${s.k}')">Schimbă</button>`)+`</div>`}).join('')}
@@ -129,7 +129,7 @@ async function check(){['o','t','p','v'].forEach(k=>{const e=$('#s_'+k);if(docum
  if(r.ok){o.push(['Repo privat găsit',1]);if(!(await r.json()).private)o.push(['ATENȚIE: repo-ul privat e PUBLIC. Fă-l privat.',0])}else{o.push([explain(r.status),0]);HAS={};renderSec();$('#chk').innerHTML=o.map(x=>`<div style="color:var(--r)">✗ ${esc(x[0])}</div>`).join('');return}
  CFG=await loadCfg();HAS={groq:!!CFG.groq,gemini:!!CFG.gemini};PRE={groq:mask(CFG.groq),gemini:mask(CFG.gemini)};
  const c=await api(`${R()}/commits?path=cookies.txt&per_page=1`),cj=c.ok?await c.json():[];HAS.cookies=cj.length>0;PRE.cookies=cj.length?'salvate ✓ ('+new Date(cj[0].commit.author.date).toLocaleDateString('ro')+')':'';$('#ckst').textContent=PRE.cookies;
- if(!window._ap&&CFG.opts){window._ap=1;const q=CFG.opts;$('#ru').value=q.rules||'';setSeg('clips',q.clips||5);setSeg('len',q.len||'40-60');setSeg('q',q.q||'1080');setCap(q.cap||'clasic');$('#sb').checked=q.subs!==false;$('#tk').checked=q.track!==false;$('#hk').checked=q.hook!==false;$('#fx').checked=q.fx!==false;$('#ct').checked=q.cuts!==false}
+ if(!window._ap&&CFG.opts){window._ap=1;const q=CFG.opts;$('#ru').value=q.rules||'';setSeg('clips',q.clips||5);setSeg('len',q.len||'40-60');setSeg('q',q.q||'1080');setCap(q.cap||'simplu');$('#sb').checked=q.subs!==false;$('#tk').checked=q.track!==false;$('#hk').checked=q.hook!==false;$('#fx').checked=q.fx!==false;$('#ct').checked=q.cuts!==false}
  if(!ED.size)renderSec();const ok=HAS.groq&&HAS.gemini;$('#warn').hidden=ok;$('#hs').textContent=ok?'● gata':'';
  $('#chk').innerHTML=o.map(x=>`<div style="color:${x[1]?'#14833b':'var(--r)'}">${x[1]?'✓':'✗'} ${esc(x[0])}</div>`).join('')}
 async function saveAll(){const b=$('#sv'),st=$('#sst');b.disabled=true;b.textContent='Se salvează…';st.style.color='#14833b';st.textContent='';const done=[];

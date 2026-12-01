@@ -7,6 +7,8 @@ URL = J['url']; N = int(J.get('clips', 5)); LO = int(J.get('min', 40)); HI = int
 Q = 720 if J.get('q') == '720' else 1080
 OH = 1920 if Q == 1080 else 1280; OW = OH * 9 // 16
 os.makedirs(OUT, exist_ok=True)
+T0 = time.time(); TM = {}
+def mark(k, t): TM[k] = round(time.time() - t)
 import base64
 JOB = os.path.basename(JF)[:-5]
 def prog(p, t):
@@ -30,45 +32,49 @@ def hok(f):
     except Exception: return False
 
 # 1. audio -> mono mp3 chunks of 20 min (Groq limit 25 MB)
-prog(3, 'Descarc audiul din YouTube')
+prog(3, 'Descarc audiul din YouTube'); T3 = time.time()
 for cl in CL + [None]:
     p = yt(['-f', 'ba/b', '-o', 'a.%(ext)s'], CK, cl)
     if p.returncode == 0: break
 if p.returncode: fail('cookies' if ('Sign in' in p.stderr or 'not a bot' in p.stderr) else 'download', p.stderr)
+mark('descarcare_audio', T3)
 sp.run(['ffmpeg', '-y', '-v', 'error', '-i', glob.glob('a.*')[0], '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'libmp3lame', '-b:a', '24k', '-f', 'segment', '-segment_time', '1200', 'c%03d.mp3'], check=True)
 
 # 2. transcript with word timestamps (Groq Whisper, romana)
-W = []; CH = sorted(glob.glob('c*.mp3')); prog(15, 'Transcriu în română')
+W = []; SG = []; CH = sorted(glob.glob('c*.mp3')); prog(15, 'Transcriu în română'); T1 = time.time()
 for i, f in enumerate(CH):
     for _ in range(4):
         r = requests.post('https://api.groq.com/openai/v1/audio/transcriptions', headers={'Authorization': 'Bearer ' + C['groq']}, files={'file': open(f, 'rb')},
-                          data={'model': 'whisper-large-v3', 'language': 'ro', 'response_format': 'verbose_json', 'timestamp_granularities[]': 'word'}, timeout=300)
+                          data=[('model', 'whisper-large-v3'), ('language', 'ro'), ('response_format', 'verbose_json'), ('timestamp_granularities[]', 'word'), ('timestamp_granularities[]', 'segment')], timeout=300)
         if r.status_code != 429: break
         time.sleep(30)
     if r.status_code != 200: fail('groq', r.text)
     prog(15 + int(20 * (i + 1) / len(CH)), f'Transcriu partea {i + 1}/{len(CH)}')
     W += [(w['word'].strip(), w['start'] + i * 1200, w['end'] + i * 1200) for w in r.json().get('words', [])]
+    SG += [(x['start'] + i * 1200, x['end'] + i * 1200, x['text'].strip()) for x in r.json().get('segments', []) if x.get('text', '').strip()]
 if not W: fail('download', 'transcript gol')
-T = '\n'.join(f"[{int(W[i][1])}] " + ' '.join(x[0] for x in W[i:i + 14]) for i in range(0, len(W), 14))
+mark('transcriere', T1)
+T = '\n'.join(f'[{int(a)}] {t}' for a, b, t in SG) if SG else '\n'.join(f"[{int(W[i][1])}] " + ' '.join(x[0] for x in W[i:i + 14]) for i in range(0, len(W), 14))
 
 # 3. Gemini alege momentele
 P = f"""Ești editor expert de shorts (TikTok, Reels, YouTube Shorts). Mai jos e transcriptul în română, cu timp în secunde [t].
-Alege cele mai bune {N} momente. Fiecare: între {LO} și {HI} secunde, începe și se termină la limite de propoziție.
+Alege cele mai bune {N} momente. Fiecare: între {LO} și {HI} secunde, începe la începutul unei replici [t] și se termină la sfârșitul unei replici (nu tăia în mijlocul ideii).
 Criterii: 1) începe direct cu ideea (afirmație, întrebare sau conflict care prinde în 3 secunde; fără „salut", „deci", „ok" sau introduceri); 2) are sens singur, fără context; 3) ultima propoziție e concluzia sau punchline-ul, ca omul să reia clipul; 4) emoție, surpriză, opinie tăioasă sau cifră concretă; evită digresiuni și momente fără energie.
 Reguli de campanie (clipul NU are voie să le încalce): {J.get('rules') or 'nu există'}
-Răspunde DOAR cu JSON: [{{"start":sec,"end":sec,"hook":"max 8 cuvinte, română, curiozitate sau afirmație îndrăzneață, adevărată, fără emoji","desc":"descriere de postare, 1-2 propoziții + 3-5 hashtaguri","reason":"scurt","score":1-10,"violates":true/false,"emph":[max 3 secunde absolute ale replicilor cele mai puternice],"keys":[max 6 cuvinte cheie din clip, exact cum apar în transcript]}}]
+Răspunde DOAR cu JSON: [{{"start":sec,"end":sec,"hook":"max 8 cuvinte, română CU diacritice corecte, cea mai tare idee sau replică din clip, curiozitate sau afirmație îndrăzneață, adevărată, fără emoji","desc":"descriere de postare, 1-2 propoziții + 3-5 hashtaguri","reason":"scurt","score":1-10,"violates":true/false,"emph":[max 3 secunde absolute ale replicilor cele mai puternice],"keys":[max 6 cuvinte cheie din clip, exact cum apar în transcript]}}]
 Transcript:
 {T}"""
-prog(38, 'AI alege cele mai bune momente'); txt = None
+prog(38, 'AI alege cele mai bune momente'); T2 = time.time(); txt = None
 for m in os.environ.get('GM', 'gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite').split(','):
     r = requests.post(f'https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent', headers={'x-goog-api-key': C['gemini']},
                       json={'contents': [{'parts': [{'text': P}]}], 'generationConfig': {'responseMimeType': 'application/json'}}, timeout=300)
     if r.status_code == 200:
         try: txt = r.json()['candidates'][0]['content']['parts'][0]['text']; break
         except Exception: pass
+mark('selectie_ai', T2)
 if not txt: fail('gemini', r.text)
 L = json.loads(txt[txt.find('['):txt.rfind(']') + 1])
-ws = [w[1] for w in W]; we = [w[2] for w in W]; cl = []
+ws = [x[0] for x in SG] or [w[1] for w in W]; we = [x[1] for x in SG] or [w[2] for w in W]; cl = []
 for c in sorted(L, key=lambda c: -c.get('score', 0)):
     if c.get('violates'): continue
     s = min(ws, key=lambda x: abs(x - c['start'])); e = min(min(we, key=lambda x: abs(x - c['end'])), s + HI)
@@ -80,6 +86,7 @@ prog(45, f'{len(cl)} momente alese, încep randarea')
 
 # 4. subtitrari + hook (ASS)
 CAPS = {
+    'simplu':  dict(sz=62, b=-1, prim='&H00FFFFFF', sec='&H00FFFFFF', oc='&H00000000', ol=0, sh=3, up=0, mw=1, mc=99, cur=None, pop=0, key=None),
     'clasic':  dict(sz=64, b=-1, prim='&H00FFFFFF', sec='&H00FFFFFF', oc='&H00000000', ol=6, sh=0, up=1, mw=3, mc=18, cur='&H00FFFF&', pop=118, key='&H5A5AFF&'),
     'hormozi': dict(sz=76, b=-1, prim='&H00FFFFFF', sec='&H00FFFFFF', oc='&H00000000', ol=9, sh=3, up=1, mw=2, mc=14, cur='&H00FF66&', pop=125, key='&H00D7FF&'),
     'pop':     dict(sz=108, b=-1, prim='&H00FFFFFF', sec='&H00FFFFFF', oc='&H00000000', ol=10, sh=0, up=1, mw=1, mc=99, cur='&H00FFFFFF&', pop=135, key='&H00E1FF&', mv=560),
@@ -123,7 +130,7 @@ def ass(c, CW, d):
 # pauze taiate (jump cuts) din timestamp-urile cuvintelor
 GAP = 0.4; EDGE = 0.1
 def keeps(t0, t1, s0, fps):
-    ws = [w for w in W if w[1] >= t0 - 0.01 and w[2] <= t1 + 0.05]; K = []; a = t0 - 0.1
+    ws = [w for w in W if w[1] >= t0 - 0.15 and w[2] <= t1 + 0.2]; K = []; a = t0 - 0.1
     if J.get('cuts', True):
         for p, q in zip(ws, ws[1:]):
             if q[1] - p[2] > GAP: K.append((a, p[2] + EDGE)); a = q[1] - EDGE
@@ -202,7 +209,7 @@ def render(i, c):
             y = np.clip(y - cw / 2, 0, mx)[::2]
             pts = [(m(pad + 2 * j / 3), float(y[j])) for j in range(len(y))]; pts = [q for q in pts if q[0] is not None]
     X = xexpr(pts, f'{mx / 2:.1f}'); fx = J.get('fx', True)
-    CW = [(x[0], m(x[1] - s0), m(x[2] - s0)) for x in W if t0 <= x[1] and x[2] <= c['end'] + 0.05]
+    CW = [(x[0], m(x[1] - s0), m(x[2] - s0)) for x in W if t0 - 0.15 <= x[1] and x[2] <= c['end'] + 0.2]
     CW = [(u, a, b if b is not None else a + 0.2) for u, a, b in CW if a is not None]
     Z = None
     if fx:
@@ -221,7 +228,9 @@ def job(a):
     i, c = a
     try: dd = render(i, c); return {'file': f'clip{i + 1}.mp4', 'hook': c.get('hook', ''), 'desc': c.get('desc', ''), 'reason': c.get('reason', ''), 'score': c.get('score'), 'dur': round(dd, 1)}
     except Exception as e: print('clip', i + 1, 'esuat:', e); return None
+T4 = time.time()
 with ThreadPoolExecutor(3) as ex: meta = [m for m in ex.map(job, enumerate(cl)) if m]
-prog(99, 'Încarc clipurile în Stocare')
+mark('randare', T4); mark('total', T0)
+prog(99, 'Salvez clipurile')
 json.dump(meta, open(OUT + '/meta.json', 'w'), ensure_ascii=False)
-json.dump({'ok': bool(meta), 'code': '' if meta else 'render', 'n': len(meta)}, open(OUT + '/result.json', 'w'))
+json.dump({'ok': bool(meta), 'code': '' if meta else 'render', 'n': len(meta), 'timing': TM}, open(OUT + '/result.json', 'w'))

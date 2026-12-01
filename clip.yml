@@ -1,0 +1,76 @@
+name: clip
+run-name: ${{ inputs.job }}
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        required: true
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/klipro-storage
+          token: ${{ secrets.STORAGE_TOKEN }}
+          path: storage
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: install
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-montserrat
+          pip install -q -U "yt-dlp[default]" bgutil-ytdlp-pot-provider requests opencv-python-headless==4.10.0.84 numpy
+          nohup docker run -d --init -p 4416:4416 brainicism/bgutil-ytdlp-pot-provider >/tmp/bg.log 2>&1 &
+      - name: 1 - fara cookies
+        env:
+          STORAGE_TOKEN: ${{ secrets.STORAGE_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+          USE_COOKIES: '0'
+        run: python pipeline.py storage/jobs/${{ inputs.job }}.json storage/config.json storage/cookies.txt out || true
+      - name: verifica 1
+        id: r1
+        run: |
+          if grep -qE '"code": "(cookies|download|render)"' out/result.json 2>/dev/null; then echo go=1 >> $GITHUB_OUTPUT; else echo go=0 >> $GITHUB_OUTPUT; fi
+          if [ -s storage/cookies.txt ]; then echo ck=1 >> $GITHUB_OUTPUT; else echo ck=0 >> $GITHUB_OUTPUT; fi
+      - uses: viperadnan-git/setup-warp@v1
+        if: steps.r1.outputs.go == '1'
+      - name: 2 - fara cookies, prin WARP
+        if: steps.r1.outputs.go == '1'
+        env:
+          STORAGE_TOKEN: ${{ secrets.STORAGE_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+          USE_COOKIES: '0'
+        run: |
+          rm -rf out a.* c*.mp3 seg* low* c*.ass fg*.txt ck*.txt
+          python pipeline.py storage/jobs/${{ inputs.job }}.json storage/config.json storage/cookies.txt out || true
+      - name: verifica 2
+        id: r2
+        if: steps.r1.outputs.go == '1'
+        run: |
+          if grep -qE '"code": "(cookies|download|render)"' out/result.json 2>/dev/null; then echo go=1 >> $GITHUB_OUTPUT; else echo go=0 >> $GITHUB_OUTPUT; fi
+          if [ -s storage/cookies.txt ]; then echo ck=1 >> $GITHUB_OUTPUT; else echo ck=0 >> $GITHUB_OUTPUT; fi
+      - name: 3 - cookies (rezerva)
+        if: steps.r2.outputs.go == '1' && steps.r2.outputs.ck == '1'
+        env:
+          STORAGE_TOKEN: ${{ secrets.STORAGE_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+          USE_COOKIES: '1'
+        run: |
+          rm -rf out a.* c*.mp3 seg* low* c*.ass fg*.txt ck*.txt
+          python pipeline.py storage/jobs/${{ inputs.job }}.json storage/config.json storage/cookies.txt out || true
+      - name: publish
+        if: always()
+        env:
+          STORAGE_TOKEN: ${{ secrets.STORAGE_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          J=${{ inputs.job }}
+          mkdir -p storage/results
+          cp out/result.json storage/results/$J.json 2>/dev/null || echo '{"ok":false,"code":"crash"}' > storage/results/$J.json
+          if ls out/*.mp4 >/dev/null 2>&1; then python3 store.py publish "$J" out; fi
+          cd storage && git config user.name bot && git config user.email bot@users.noreply.github.com
+          git add -A && git commit -qm run || true
+          git pull -q --rebase && git push -q
