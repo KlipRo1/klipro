@@ -1,6 +1,6 @@
-<!doctype html><html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>KLIPRO</title>
+<!doctype html><html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="KLIPRO"><title>KLIPRO</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#f5f5f7"><meta name="apple-mobile-web-app-capable" content="yes">
-<style>:root{--r:#E11D2E;--r2:#ff5a63;--ink:#14141a;--mut:#6e6e78;--bg:#f5f5f7;--line:#ececf0}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+<style>:root{--r:#E11D2E;--r2:#ff5a63;--ink:#14141a;--mut:#6e6e78;--bg:#f5f5f7;--line:#ececf0}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html{-webkit-text-size-adjust:100%;touch-action:manipulation}body.lock{overflow:hidden}button,.vc,.cs,.dock{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea{font-size:16px}#md{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 body{margin:0;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:120px}
 header{max-width:1000px;margin:auto;padding:calc(16px + env(safe-area-inset-top)) 20px 8px;display:flex;align-items:center;gap:12px}header img{width:42px;height:42px;border-radius:12px;box-shadow:0 6px 16px #e11d2e33}
 header b{font-size:23px;font-weight:800;letter-spacing:.4px}header b i{color:var(--r);font-style:normal}header small{margin-left:auto}
@@ -27,7 +27,7 @@ small,.m{color:var(--mut);font-size:13px}.warn{background:#fff4e5;color:#8a4b00;
 .ph{aspect-ratio:9/16;background:linear-gradient(135deg,#eee,#f8f8fa);position:relative}.ph img{width:100%;height:100%;object-fit:cover;display:block}.ph:after{content:"";position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:#000a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='white' d='M9 6.5v11l9-5.5z'/%3E%3C/svg%3E") center/26px no-repeat}
 .vb{padding:12px}.vb b{display:block;font-size:14px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.vb small{display:block;margin-top:6px}
 #md{position:fixed;inset:0;background:#000d;z-index:50;display:none;align-items:center;justify-content:center;padding:16px;overflow:auto}#md.s{display:flex}
-.mb{background:#fff;border-radius:24px;max-width:420px;width:100%;overflow:hidden;animation:in .25s}.mb video{width:100%;max-height:62vh;background:#000;display:block}.mi{padding:16px}.mi h2{margin:0 0 8px;font-size:19px;line-height:1.25}.desc{background:#f6f6f8;border-radius:12px;padding:12px;font-size:14px;margin:10px 0;white-space:pre-wrap}
+.mb{background:#fff;border-radius:24px;max-width:420px;width:100%;overflow:hidden;animation:in .25s}.mb video{width:100%;max-height:58vh;max-height:58dvh;background:#000;display:block}.mi{padding:16px}.mi h2{margin:0 0 8px;font-size:19px;line-height:1.25}.desc{background:#f6f6f8;border-radius:12px;padding:12px;font-size:14px;margin:10px 0;white-space:pre-wrap}
 .caps{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}@media(min-width:900px){.caps{grid-template-columns:repeat(3,1fr)}}.cs{border-radius:16px;overflow:hidden;background:#f0f0f3;cursor:pointer;box-shadow:0 0 0 3px transparent;transition:.15s;text-align:center}.cs video{width:100%;aspect-ratio:760/300;object-fit:cover;display:block;background:#222}.cs span{display:block;padding:8px 4px;font-size:13px;font-weight:700;color:var(--mut)}.cs.on{box-shadow:0 0 0 3px var(--r)}.cs.on span{color:var(--r)}
 details.adv{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}details.adv summary{font-weight:700;cursor:pointer;color:var(--mut)}#qrbox img{width:100%;max-width:300px;display:block;margin:12px auto;image-rendering:pixelated;border-radius:12px;border:8px solid #fff;box-shadow:0 4px 20px #0001}
 .dock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));display:flex;gap:4px;background:#ffffffe6;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-radius:28px;padding:6px;box-shadow:0 12px 40px #00000026;z-index:20}
@@ -87,7 +87,11 @@ async function go(){
  try{CFG.opts={rules:job.rules,clips:O.clips,len:O.len,q:O.q,cap:O.cap,subs:job.subs,track:job.track,hook:job.hook,fx:job.fx,cuts:job.cuts};
   await putf('config.json',JSON.stringify(CFG));await putf(`jobs/${id}.json`,JSON.stringify(job));
   const r=await api(`/repos/${S.o}/${S.p}/actions/workflows/clip.yml/dispatches`,{method:'POST',body:JSON.stringify({ref:'main',inputs:{job:id}})});
-  if(!r.ok)throw new Error(r.status==404?'Nu găsesc workflow-ul clip.yml în repo-ul public.':explain(r.status,'pornire'));
+  if(!r.ok){let m='';try{m=(await r.json()).message||''}catch{}let hint=explain(r.status,'pornire');
+   if(r.status==422||r.status==404){const w=await api(`/repos/${S.o}/${S.p}/actions/workflows`);if(w.ok){const c=((await w.json()).workflows||[]).find(x=>x.path.endsWith('/clip.yml'));
+    if(!c)hint='Nu găsesc .github/workflows/clip.yml în repo-ul '+S.p+'.';else if(c.state!='active')hint='Workflow-ul clip e dezactivat. Actions → clip → Enable workflow.';
+    else if(c.name!='clip')hint='Fișierul clip.yml e greșit (nume găsit: '+c.name+'). Lipește din nou conținutul corect din clip.yml.';else hint=m||hint}}
+   throw new Error(hint)}
   watch(id,Date.now());$('#prog').scrollIntoView({behavior:'smooth',block:'start'})}catch(e){$('#gb').disabled=false;toast(e.message,5000)}}
 function watch(id,t0){L.job=id;L.t0=t0;$('#prog').hidden=false;$('#pb').hidden=true;$('#bi').className='on';$('#bi').style.width='2%';$('#pp').textContent='2%';$('#pt').textContent='În coadă la GitHub…';$('#gb').disabled=true;clearInterval(T);
  T=setInterval(async()=>{
@@ -100,7 +104,13 @@ function end(j){clearInterval(T);L.job='';$('#bi').className='';$('#gb').disable
  if(j.ok){$('#bi').style.width='100%';$('#pp').textContent='100%';$('#pt').textContent=`Gata: ${j.n} clipuri`;$('#pb').hidden=false;if(j.timing){const t=j.timing,f=k=>fmt((t[k]||0)*1000);$('#pe').textContent=`Total ${f('total')} · audio ${f('descarcare_audio')} · transcriere ${f('transcriere')} · AI ${f('selectie_ai')} · randare ${f('randare')}`}}else{$('#pp').textContent='✗';$('#pt').textContent=E[j.code]||'Eșuat: '+j.code}}
 setInterval(()=>{if(L.job)$('#pe').textContent='Timp scurs: '+fmt(Date.now()-L.t0)},1000);
 const ixp=async()=>{const r=await api(`${R()}/contents/index.json?ref=clips`);return r.ok?JSON.parse(decodeURIComponent(escape(atob((await r.json()).content.replace(/\n/g,''))))):{runs:[]}};
-async function blob(sha,run,file,type){const h={headers:{Accept:'application/vnd.github.raw+json'}};let r=await api(`${R()}/git/blobs/${sha}`,h);if(!r.ok)r=await api(`${R()}/contents/${run}/${file}?ref=clips`,h);if(!r.ok)throw new Error('eroare '+r.status);return new Blob([await r.blob()],{type})}
+const BC={};let LV=null;
+async function blob(sha,run,file,type,onp){if(BC[sha])return BC[sha];const H={headers:{Accept:'application/vnd.github.raw+json'}};let last;
+ for(let i=0;i<3;i++){try{let r=await api(`${R()}/git/blobs/${sha}`,H);if(!r.ok)r=await api(`${R()}/contents/${run}/${file}?ref=clips`,H);if(!r.ok)throw new Error('GitHub '+r.status);
+  const len=+r.headers.get('content-length')||0,ch=[];let got=0;
+  if(r.body&&r.body.getReader){const rd=r.body.getReader();for(;;){const{done,value}=await rd.read();if(done)break;ch.push(value);got+=value.length;onp&&onp(got,len,0)}}else{const ab=new Uint8Array(await r.arrayBuffer());ch.push(ab);got=ab.length}
+  if(type=='video/mp4'){if(LV)delete BC[LV];LV=sha}return BC[sha]=new Blob(ch,{type})}catch(e){last=e;onp&&onp(0,0,i+1);await sleep(1500*(i+1))}}
+ throw last}
 const dispatchClean=async m=>{const r=await api(`/repos/${S.o}/${S.p}/actions/workflows/clean.yml/dispatches`,{method:'POST',body:JSON.stringify({ref:'main',inputs:{mode:m}})});if(!r.ok)throw new Error(r.status==404?'Lipsește clean.yml din repo-ul public.':explain(r.status))};
 async function load(){const el=$('#list');el.innerHTML='<div class="m">Se încarcă…</div>';const ix=await ixp(),hb=+L.hide||0;el.innerHTML='';let n=0;
  ix.runs.forEach(run=>{const age=Date.now()-run.ts*1000;if(age>172800e3||run.ts*1000<hb)return;const left=Math.max(1,Math.round(48-age/36e5));
@@ -109,13 +119,15 @@ async function load(){const el=$('#list');el.innerHTML='<div class="m">Se încar
    d.onclick=()=>openM(run,t);el.append(d)})});
  if(!n)el.innerHTML='<div class="m">Niciun clip încă.</div>';
  try{const o=await api(R()+'/releases?per_page=1');$('#imp').hidden=!(o.ok&&(await o.json()).length)}catch{}}
-async function openM(run,t){const v=$('#mv');v.removeAttribute('src');$('#mt').textContent=t.hook||t.file;$('#mr').textContent=[t.reason,t.dur?t.dur+' s':''].filter(Boolean).join(' · ');
+async function openM(run,t){const v=$('#mv'),sv=$('#msv'),ios=/iPhone|iPad|iPod/.test(navigator.userAgent);v.removeAttribute('src');document.body.classList.add('lock');$('#mt').textContent=t.hook||t.file;$('#mr').textContent=[t.reason,t.dur?t.dur+' s':''].filter(Boolean).join(' · ');
  $('#mdsc').textContent=t.desc||'';$('#mdsc').style.display=t.desc?'block':'none';$('#mcp').style.display=t.desc?'block':'none';$('#md').classList.add('s');
- $('#mgh').href=`https://github.com/${S.o}/${S.v}/blob/clips/${run.id}/${t.file}`;$('#mst').textContent='Se descarcă clipul…';let bl=null;const g=async()=>bl=bl||await blob(t.sha,run.id,t.file,'video/mp4');
- $('#msv').onclick=async()=>{try{await g();const f=new File([bl],t.file,{type:'video/mp4'});if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f]});else Object.assign(document.createElement('a'),{href:URL.createObjectURL(bl),download:t.file}).click()}catch(e){toast('Nu pot descărca: '+e.message)}};
- $('#mcp').onclick=()=>{navigator.clipboard.writeText((t.hook?t.hook+'\n':'')+(t.desc||''));toast('Text copiat')};
- try{await g();v.src=URL.createObjectURL(bl);$('#mst').textContent='';v.play().catch(()=>{})}catch(e){$('#mst').textContent='Nu am putut încărca clipul în aplicație ('+e.message+'). Folosește Deschide în GitHub.'}}
-function closeM(){const v=$('#mv');v.pause();v.removeAttribute('src');$('#md').classList.remove('s')}
+ $('#mgh').href=`https://github.com/${S.o}/${S.v}/blob/clips/${run.id}/${t.file}`;sv.disabled=true;sv.textContent='Se descarcă…';$('#mst').textContent='Se descarcă clipul…';let bl=null;
+ $('#msv').onclick=()=>{if(!bl)return;const f=new File([bl],t.file,{type:'video/mp4'});if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f]}).catch(e=>{if(e.name!='AbortError')toast('Nu pot salva: '+e.name+'. Încearcă Deschide în GitHub.',5000)});else Object.assign(document.createElement('a'),{href:URL.createObjectURL(bl),download:t.file}).click()};
+ $('#mcp').onclick=()=>{navigator.clipboard.writeText((t.hook?t.hook+'\n':'')+(t.desc||'')).then(()=>toast('Text copiat')).catch(()=>toast('Nu pot copia'))};
+ try{bl=await blob(t.sha,run.id,t.file,'video/mp4',(g,l,t2)=>{$('#mst').textContent=t2?`Eroare de rețea, reîncerc (${t2}/3)…`:`Se descarcă… ${(g/1e6).toFixed(1)}${l?' / '+(l/1e6).toFixed(1):''} MB`});
+  v.src=URL.createObjectURL(bl);$('#mst').textContent='';sv.disabled=false;sv.textContent=ios?'Salvează în Poze':'Descarcă';v.play().catch(()=>{})}
+ catch(e){$('#mst').textContent='Nu am putut descărca clipul ('+(e.name||'')+': '+e.message+'). Folosește Deschide în GitHub.';sv.textContent='Indisponibil'}}
+function closeM(){const v=$('#mv');v.pause();if(v.src)URL.revokeObjectURL(v.src);v.removeAttribute('src');$('#md').classList.remove('s');document.body.classList.remove('lock')}
 async function clr(){if(!confirm('Ștergi toate clipurile?'))return;try{await dispatchClean('all');L.hide=Date.now();toast('Se șterg… durează ~30 s');load()}catch(e){toast(e.message,5000)}}
 async function importOld(){try{await dispatchClean('import');toast('Import pornit. Revino în 1-2 minute.',5000);$('#imp').hidden=true;setTimeout(load,90000)}catch(e){toast(e.message,5000)}}
 const SEC=[{k:'groq',t:'Cheie Groq'},{k:'gemini',t:'Cheie Gemini'}];

@@ -219,7 +219,7 @@ def render(i, c):
         pl = '+'.join(f'max(0,1-abs(t-{e:.2f})/0.5)' for e in em)
         Z = f'(1+0.02*t/{D:.2f}' + (f'+0.05*({"+".join(zs)})' if zs else '') + (f'+0.05*({pl})' if em else '') + ')'
     open(f'c{i}.ass', 'w').write(ass(c, CW, D)); open(f'fg{i}.txt', 'w').write(fgraph(K, X, Z, cw, h, i))
-    sp.run(['ffmpeg', '-y', '-v', 'error', '-f', 'lavfi', '-i', 'anullsrc=d=0.1', '-filter_complex_script', f'fg{i}.txt', '-map', '[vo]', '-map', '[ac]', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', f'{OUT}/clip{i + 1}.mp4'], check=True)
+    sp.run(['ffmpeg', '-y', '-v', 'error', '-f', 'lavfi', '-i', 'anullsrc=d=0.1', '-filter_complex_script', f'fg{i}.txt', '-map', '[vo]', '-map', '[ac]', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', '-maxrate', '7M', '-bufsize', '14M', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-c:a', 'aac', '-b:a', '128k', f'{OUT}/clip{i + 1}.mp4'], check=True)
     sp.run(['ffmpeg', '-y', '-v', 'error', '-ss', '1.0', '-i', f'{OUT}/clip{i + 1}.mp4', '-frames:v', '1', '-vf', 'scale=360:-2', '-q:v', '4', f'{OUT}/thumb{i + 1}.jpg'])
     with lock: done[0] += 1; prog(45 + int(52 * done[0] / len(cl)), f'{done[0]}/{len(cl)} clipuri gata')
     return D
