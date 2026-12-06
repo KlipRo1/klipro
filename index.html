@@ -45,31 +45,27 @@ details.adv{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}de
 <label class="lbl">Regulile campaniei</label><textarea id="ru" rows="4" placeholder="Ex: fără înjurături, fără branduri, fără politică"></textarea>
 <label class="lbl">Câte clipuri</label><div class="seg" data-k="clips"><button data-v="3">3</button><button data-v="5" class="on">5</button><button data-v="8">8</button><button data-v="10">10</button></div>
 <label class="lbl">Durata unui clip</label><div class="seg" data-k="len"><button data-v="20-40">20-40</button><button data-v="30-55">30-55</button><button data-v="40-60" class="on">40-60</button><button data-v="60-90">60-90</button></div>
-<details class="acc" id="a1"><summary><span>Subtitrări</span><em id="s1"></em></summary><div class="ab">
-<div class="chips"><label><input id="sb" type="checkbox" checked><span>Subtitrări pornite</span></label></div>
-<label class="lbl">Stil</label><div class="cg" id="caps"></div>
+<label class="lbl">Calitate</label><div class="seg" data-k="q"><button data-v="1080" class="on">1080p</button><button data-v="720">720p rapid</button></div>
+<div class="chips" style="margin-top:18px"><label><input id="sb" type="checkbox" checked><span>Subtitrări</span></label><label><input id="hk" type="checkbox" checked><span>Text hook</span></label></div>
+<label class="lbl">Stil subtitrări</label><div class="cg" id="caps"></div>
+<div id="pv"><div class="hk"></div><div class="sb"></div></div>
+<small style="display:block;margin-top:14px">Restul (tracking, cadru larg, blur, tăieturi, efecte) se face automat.</small>
+<details class="acc" id="a1"><summary><span>Personalizează subtitrările</span><em id="s1"></em></summary><div class="ab">
 <label class="lbl">Culoare</label><div class="dots" id="dots"></div>
 <label class="lbl">Font</label><div class="fch" id="fch"></div>
 <label class="lbl">Poziție</label><div class="seg" data-k="pos"><button data-v="sus">Sus</button><button data-v="mijloc">Mijloc</button><button data-v="jos" class="on">Jos</button></div>
 <label class="lbl">Mărime</label><div class="seg" data-k="size"><button data-v="mic">Mic</button><button data-v="normal" class="on">Normal</button><button data-v="mare">Mare</button></div>
 <label class="lbl">Litere</label><div class="seg" data-k="lit"><button data-v="model" class="on">Ca în model</button><button data-v="maj">MAJUSCULE</button><button data-v="norm">Normale</button></div>
-<label class="lbl">Cuvinte pe rând</label><div class="seg" data-k="wpl"><button data-v="auto" class="on">Auto</button><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div>
-<div id="pv"><div class="hk"></div><div class="sb"></div></div></div></details>
-<details class="acc" id="a2"><summary><span>Cadru</span><em id="s2"></em></summary><div class="ab">
-<div class="chips"><label><input id="tk" type="checkbox" checked><span>Face tracking</span></label></div>
-<div class="chips" style="margin-top:8px"><label><input id="sm" type="checkbox" checked><span>Cadru larg automat când apare ceva important în afara ecranului (obiect, mașină, ecran)</span></label></div>
+<label class="lbl">Cuvinte pe rând</label><div class="seg" data-k="wpl"><button data-v="auto" class="on">Auto</button><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div></div></details>
+<details class="acc" id="a2"><summary><span>Avansat</span><em id="s2">Automat</em></summary><div class="ab">
+<small style="display:block;margin-bottom:6px">Nu e nevoie să umbli aici. Aplicația decide singură.</small>
+<div class="chips"><label><input id="tk" type="checkbox" checked><span>Face tracking</span></label><label><input id="sm" type="checkbox" checked><span>Cadru larg automat</span></label><label><input id="fx" type="checkbox" checked><span>Efecte AI</span></label><label><input id="ct" type="checkbox" checked><span>Taie pauze</span></label></div>
 <label class="lbl">Cât de repede trece pe cadru larg</label><div class="seg" data-k="sens"><button data-v="low">Rar</button><button data-v="mid" class="on">Mediu</button><button data-v="high">Des</button></div>
-<small style="display:block;margin-top:10px">Un om în cadru = ecran plin, urmărit. Mai mulți oameni = cum alegi mai jos.</small>
 <label class="lbl">Mai mulți oameni în cadru</label><div class="seg" data-k="lay"><button data-v="auto" class="on">Cadru larg</button><button data-v="stack">Sus / jos</button><button data-v="crop">Doar crop</button></div>
 <label class="lbl">Fundal la cadrul larg</label><div class="seg" data-k="bl"><button data-v="blur" class="on">Cu blur</button><button data-v="negru">Fără blur</button></div>
-<small id="layh" style="display:block;margin-top:8px"></small></div></details>
-<details class="acc" id="a3"><summary><span>Hook</span><em id="s3"></em></summary><div class="ab">
-<div class="chips"><label><input id="hk" type="checkbox" checked><span>Text hook pornit</span></label></div>
-<label class="lbl">Design</label><div class="seg" data-k="hookd"><button data-v="cutie" class="on">Cutie roșie</button><button data-v="neon">Neon</button><button data-v="galben">Text mare</button></div>
-<label class="lbl">Ton (ce spune)</label><div class="seg" data-k="hs"><button data-v="auto" class="on">Auto</button><button data-v="intrebare">Întrebare</button><button data-v="soc">Șoc</button><button data-v="citat">Citat</button></div></div></details>
-<details class="acc" id="a4"><summary><span>Montaj și calitate</span><em id="s4"></em></summary><div class="ab">
-<div class="chips"><label><input id="fx" type="checkbox" checked><span>Efecte AI</span></label><label><input id="ct" type="checkbox" checked><span>Taie pauze</span></label></div>
-<label class="lbl">Calitate</label><div class="seg" data-k="q"><button data-v="1080" class="on">1080p</button><button data-v="720">720p rapid</button></div></div></details></div>
+<small id="layh" style="display:block;margin-top:8px"></small>
+<label class="lbl">Design hook</label><div class="seg" data-k="hookd"><button data-v="cutie" class="on">Cutie roșie</button><button data-v="neon">Neon</button><button data-v="galben">Text mare</button></div>
+<label class="lbl">Ton hook</label><div class="seg" data-k="hs"><button data-v="auto" class="on">Auto</button><button data-v="intrebare">Întrebare</button><button data-v="soc">Șoc</button><button data-v="citat">Citat</button></div></div></details></div>
 <div class="card hero" id="prog" hidden><h3>Progres real</h3><div class="pl"><b id="pp">0%</b><span id="pt">Pornesc…</span></div><div class="bar"><i id="bi" class="on"></i></div><small id="pe"></small><button class="p" id="pb" hidden onclick="tab('stor')">Vezi clipurile</button></div></div><div class="gbar"><button class="p" id="gb" onclick="go()">Generează clipuri</button></div></section>
 <section id="stor" hidden><div class="card" style="display:flex;align-items:center;gap:12px"><div><h3>Stocare</h3><small>Clipurile se șterg automat după 2 zile.</small></div><button class="dark" style="margin-left:auto" onclick="clr()">Șterge tot</button></div><div class="card" id="imp" hidden><b>Ai clipuri din versiunea veche.</b><br><small>Importă-le ca să le poți vedea și descărca (timerul de 2 zile pornește din nou).</small><button class="p" onclick="importOld()">Importă clipurile vechi</button></div><div id="list" class="vgrid"></div></section>
 <section id="set" hidden><div class="card"><h3>Conectare GitHub</h3><label class="lbl">Utilizator</label><input id="s_o" autocapitalize="off"><label class="lbl">Token</label><input id="s_t" type="password"><div class="row"><div><label class="lbl">Repo public</label><input id="s_p" placeholder="klipro"></div><div><label class="lbl">Repo privat</label><input id="s_v" placeholder="klipro-storage"></div></div>
@@ -110,8 +106,8 @@ $('#dots').onclick=e=>{const d=e.target.closest('.dot[data-c]');if(d){O.color=d.
 $('#fch').onclick=e=>{const b=e.target.closest('button');if(b){O.font=b.dataset.v;[...$('#fch').children].forEach(x=>x.classList.toggle('on',x==b));pv()}};
 function sum(){const t=(id,v)=>{const e=$('#'+id);if(e)e.textContent=v},ch=i=>$(i).checked,nm=STY.find(x=>x[0]==O.cap),P={sus:'sus',mijloc:'mijloc',jos:'jos'},
  lay={auto:'cadru larg',stack:'sus/jos',crop:'doar crop'}[O.lay]||'',hd={cutie:'cutie',neon:'neon',galben:'text mare'}[O.hookd]||'';
- t('s1',ch('#sb')&&O.cap!='fara'?`${nm?nm[2]:''} · ${P[O.pos]}`:'Oprit');
- t('s2',ch('#tk')?(O.lay=='crop'?'doar crop':`1 om plin · 2+ ${lay}${O.lay=='auto'||O.lay=='stack'?(O.bl=='negru'?' · negru':' · blur'):''}`):'fără tracking');
+ t('s1',`${{sus:'sus',mijloc:'mijloc',jos:'jos'}[O.pos]} · ${({mic:'mic',normal:'normal',mare:'mare'})[O.size]}`);
+
  t('s3',ch('#hk')?hd:'Oprit');t('s4',`${O.q}p${ch('#fx')?'':' · fără efecte'}${ch('#ct')?'':' · fără tăieri'}`);
  const h=$('#layh');if(h)h.textContent=O.lay=='crop'?'Mereu ecran plin, indiferent câți oameni sunt.':O.lay=='stack'?'2 oameni: unul sus, unul jos. 3+ oameni: cadru larg.':'Cadru larg: videoul întreg la mijloc, cu hook sus și subtitrări jos.'}
 document.addEventListener('change',e=>{if(e.target.matches('.acc input[type=checkbox]'))sum()});
