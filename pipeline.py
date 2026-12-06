@@ -354,7 +354,7 @@ def decide(S, w, h, cw):
     fa = np.mean([[list(fc) for fc in x] for x in S if len(x) == n], axis=0)
     span = max(fc[0] + fc[2] / 2 for fc in fa) - min(fc[0] - fc[2] / 2 for fc in fa)
     if span <= cw * 0.92: return ('one', None)
-    return ('two', fa) if n == 2 else ('wide', None)
+    return ('two', fa) if (n == 2 and J.get('layout') == 'stack') else ('wide', None)
 def two_crops(fa, w, h):
     ph = OH // 2; ar = OW / ph; ch = float(np.clip(np.mean([fc[3] for fc in fa]) * 4.6, 0.5 * h, h)); cw2 = ch * ar
     if cw2 > w: cw2 = w; ch = cw2 / ar
@@ -366,7 +366,9 @@ def chain(i, sb, lab, w, h, cw, Z, X):
         c = two_crops(par, w, h)
         return tr + f"split=2[{lab}p][{lab}q];[{lab}p]crop={c[0][0]}:{c[0][1]}:{c[0][2]}:{c[0][3]},scale={OW}:{OH // 2}:flags=lanczos[{lab}t];[{lab}q]crop={c[1][0]}:{c[1][1]}:{c[1][2]}:{c[1][3]},scale={OW}:{OH // 2}:flags=lanczos[{lab}b];[{lab}t][{lab}b]vstack=inputs=2,setsar=1[{lab}];"
     if mode == 'wide':
-        return tr + f"split=2[{lab}p][{lab}q];[{lab}p]scale=216:384:force_original_aspect_ratio=increase,crop=216:384,boxblur=8:2,scale={OW}:{OH}[{lab}g];[{lab}q]scale={OW}:-2[{lab}f];[{lab}g][{lab}f]overlay=(W-w)/2:(H-h)/2,setsar=1[{lab}];"
+        if J.get('blur', True):
+            return tr + f"split=2[{lab}p][{lab}q];[{lab}p]scale=108:192:force_original_aspect_ratio=increase,crop=108:192,boxblur=6:2,scale={OW}:{OH}:flags=bicubic[{lab}g];[{lab}q]scale={OW}:-2:flags=lanczos[{lab}f];[{lab}g][{lab}f]overlay=(W-w)/2:(H-h)/2,setsar=1[{lab}];"
+        return tr + f"scale={OW}:-2:flags=lanczos,pad={OW}:{OH}:0:(oh-ih)/2:color=black,setsar=1[{lab}];"
     sc = f"scale=w='trunc({OW}*{Z}/2)*2':h='trunc({OH}*{Z}/2)*2':eval=frame:flags=lanczos,crop={OW}:{OH}" if Z else f'scale={OW}:{OH}:flags=lanczos'
     return tr + f"crop={cw}:{h}:'{X}':0,{sc},setsar=1[{lab}];"
 def fgraph(i, K, plan, S0, w, h, cw, Zf, Xf):
@@ -390,6 +392,30 @@ if J.get('track', True):
         bb = requests.get('https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx', timeout=60).content
         if len(bb) > 100000: open('yunet.onnx', 'wb').write(bb); cv2.FaceDetectorYN.create('yunet.onnx', '', (320, 320), 0.6, 0.3, 5000); YU = 'yunet.onnx'
     except Exception as e: YU = None; print('YuNet indisponibil, folosesc Haar:', e)
+SENS = {'low': 0.55, 'mid': 0.38, 'high': 0.25}
+def sal_maps(f, a0, dur):
+    sw, sh = 64, 36
+    raw = sp.run(['ffmpeg', '-v', 'error', '-ss', str(a0), '-t', str(dur), '-i', f, '-vf', f'fps=3,scale={sw}:{sh},format=gray', '-f', 'rawvideo', '-'], capture_output=True).stdout
+    n = len(raw) // (sw * sh); out = []
+    for k in range(n):
+        im = np.frombuffer(raw, np.uint8, sw * sh, k * sw * sh).reshape(sh, sw).astype(np.float32) / 255
+        F = np.fft.fft2(im); L = np.log(np.abs(F) + 1e-6); R = L - cv2.blur(L, (3, 3))
+        S = np.abs(np.fft.ifft2(np.exp(R + 1j * np.angle(F)))) ** 2
+        out.append(cv2.GaussianBlur(S.astype(np.float32), (0, 0), 2))
+    return out
+def wide_needed(M, a0, x, y, tx, w, cw, thr):
+    rs = []
+    for j, S in enumerate(M):
+        t = a0 + j / 3
+        if not (x <= t < y): continue
+        P = [q for q in tx if abs(q[0] - t) <= 0.5]
+        cx = (min(P, key=lambda q: abs(q[0] - t))[1] + cw / 2) if P else w / 2
+        c0 = int(round((cx - cw / 2) / w * S.shape[1])); c1 = int(round((cx + cw / 2) / w * S.shape[1]))
+        ins = S[:, c0:c1]; outs = np.concatenate([S[:, :c0], S[:, c1:]], axis=1)
+        if ins.size == 0 or outs.size == 0: continue
+        rs.append(outs.mean() / (ins.mean() + 1e-9))
+    if len(rs) < 3: return False
+    return float(np.median(rs)) > thr and np.mean([r > thr for r in rs]) >= 0.6
 def render(i, c):
     tR0 = time.time(); t0 = c['start']; s0 = max(0, t0 - 3); cf = f'ck{i}.txt'
     if os.path.exists(CK): shutil.copy(CK, cf)
@@ -422,6 +448,11 @@ def render(i, c):
             for x, y in zip(ed, ed[1:]):
                 S_ = [smp[j] for j in range(len(smp)) if x <= a0 + j / 3 < y]; modes.append((x, y, decide(S_, w, h, cw)))
         except Exception as e: print('layout esuat, folosesc crop simplu:', e, flush=True); modes = [(a0, b0, ('one', None))]
+    if J.get('smart', True) and J.get('layout') != 'crop' and w / h >= 1.3:
+        try:
+            M = sal_maps(f, a0, b0 - a0); thr = SENS.get(J.get('sens', 'mid'), 0.38)
+            modes = [(x, y, ('wide', None) if md[0] == 'one' and wide_needed(M, a0, x, y, tx, w, cw, thr) else md) for x, y, md in modes]
+        except Exception as e: print('cadru inteligent esuat:', e, flush=True)
     plan = []
     for (ka, kb) in K:
         ed = [ka] + [sn(x) for x, y, md in modes[1:] if ka + 0.3 < x < kb - 0.3] + [kb]; subs = []
