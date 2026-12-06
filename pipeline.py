@@ -60,19 +60,42 @@ T = '\n'.join(f'[{int(a)}] {t}' for a, b, t in SG) if SG else '\n'.join(f"[{int(
 def parse_json(t):
     t = t.strip(); i = [x for x in (t.find('['), t.find('{')) if x >= 0]; j = max(t.rfind(']'), t.rfind('}'))
     return json.loads(t[min(i):j + 1])
+def gem_models():
+    out = []
+    try:
+        r = requests.get('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', headers={'x-goog-api-key': C['gemini']}, timeout=30)
+        for m in r.json().get('models', []):
+            n = m['name'].split('/')[-1]
+            if 'generateContent' in m.get('supportedGenerationMethods', []) and 'flash' in n and not any(x in n for x in ('image', 'tts', 'live', 'audio', 'embed', 'robotics')): out.append(n)
+    except Exception as e: print('gemini models:', e, flush=True)
+    def key(n): v = re.findall(r'\d+(?:\.\d+)?', n); return (float(v[0]) if v else 0, 'lite' not in n, 'preview' not in n and 'exp' not in n)
+    out = sorted(set(out), key=key, reverse=True)[:4]
+    return out + [x for x in os.environ.get('GM', 'gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite,gemini-2.5-flash').split(',') if x not in out]
 def gemini(p):
     last = None
-    for m in os.environ.get('GM', 'gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite').split(','):
+    for m in gem_models()[:6]:
         for _ in range(2):
             r = requests.post(f'https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent', headers={'x-goog-api-key': C['gemini']},
                               json={'contents': [{'parts': [{'text': p}]}], 'generationConfig': {'responseMimeType': 'application/json'}}, timeout=300)
             if r.status_code == 200:
                 try: return r.json()['candidates'][0]['content']['parts'][0]['text']
-                except Exception as e: last = e; break
-            last = RuntimeError(f'gemini {m} {r.status_code}')
-            if r.status_code == 429: time.sleep(15)
-            else: break
+                except Exception as e: last = RuntimeError(f'gemini {m} raspuns gol'); break
+            last = RuntimeError(f'gemini {m} {r.status_code} {r.text[:140]}')
+            if r.status_code in (500, 503): time.sleep(5); continue
+            break
     raise last or RuntimeError('gemini')
+def groq_chat(p):
+    last = None
+    for m in ('llama-3.3-70b-versatile', 'openai/gpt-oss-120b'):
+        for _ in range(3):
+            r = requests.post('https://api.groq.com/openai/v1/chat/completions', headers={'Authorization': 'Bearer ' + C['groq']}, json={'model': m, 'messages': [{'role': 'user', 'content': p}], 'temperature': 0.5, 'max_tokens': 4096}, timeout=120)
+            if r.status_code == 200:
+                try: return r.json()['choices'][0]['message']['content']
+                except Exception: last = RuntimeError(f'groq {m} raspuns gol'); break
+            last = RuntimeError(f'groq {m} {r.status_code} {r.text[:100]}')
+            if r.status_code == 429: time.sleep(12); continue
+            break
+    raise last or RuntimeError('groq')
 def nim(p):
     h = {'Authorization': 'Bearer ' + C['nvidia']}
     ids = [m['id'] for m in requests.get('https://integrate.api.nvidia.com/v1/models', headers=h, timeout=30).json().get('data', [])]
@@ -88,27 +111,38 @@ def nim(p):
             if r.status_code == 429: time.sleep(10)
             if r.status_code not in (400, 422): break
     raise last or RuntimeError('nim')
+DEAD = set()
 def llm(p, order):
     errs = []
     for k in order:
-        if not C.get(k): continue
-        try: return parse_json((nim if k == 'nvidia' else gemini)(p))
-        except Exception as e: errs.append(f'{k}: {str(e)[:90]}'); print('llm', errs[-1], flush=True)
+        if not C.get(k) or k in DEAD: continue
+        try: return parse_json({'nvidia': nim, 'groq': groq_chat}.get(k, gemini)(p))
+        except Exception as e: errs.append(f'{k}: {str(e)[:90]}'); DEAD.add(k); print('llm', errs[-1], flush=True)
     raise RuntimeError('; '.join(errs) or 'nicio cheie AI')
 def excerpt(c, n=900):
     t = ' '.join(x[2] for x in SG if x[0] >= c['start'] - 0.5 and x[1] <= c['end'] + 0.5) or ' '.join(w[0] for w in W if c['start'] <= w[1] <= c['end'])
     return t[:n]
 N2 = min(max(N + 3, int(N * 1.8)), 16)
 prog(36, 'AI alege candidatele (1/3)'); T2 = time.time()
-P = f"""Ești editor expert de shorts (TikTok, Reels, YouTube Shorts). Mai jos e transcriptul în română, cu timp în secunde [t].
-Alege cele mai bune {N2} momente CANDIDATE (le vom nota după). Fiecare: între {LO} și {HI} secunde, începe la începutul unei replici [t] și se termină la sfârșitul unei replici (nu tăia în mijlocul ideii).
+def cprompt(n, tr): return f"""Ești editor expert de shorts (TikTok, Reels, YouTube Shorts). Mai jos e transcriptul în română, cu timp în secunde [t].
+Alege cele mai bune {n} momente CANDIDATE (le vom nota după). Fiecare: între {LO} și {HI} secunde, începe la începutul unei replici [t] și se termină la sfârșitul unei replici (nu tăia în mijlocul ideii).
 Criterii: 1) începe direct cu ideea (afirmație, întrebare sau conflict care prinde în 3 secunde; fără „salut", „deci", „ok" sau introduceri); 2) are sens singur, fără context; 3) ultima propoziție e concluzia sau punchline-ul, ca omul să reia clipul; 4) emoție, surpriză, umor, opinie tăioasă sau cifră concretă; 5) vorbit rapid și energic; evită digresiuni, pauze lungi și momente fără energie.
 Reguli de campanie (clipul NU are voie să le încalce): {J.get('rules') or 'nu există'}
 Răspunde DOAR cu JSON: [{{"start":sec,"end":sec,"hook":"max 8 cuvinte, română CU diacritice","desc":"descriere de postare, 1-2 propoziții + 3-5 hashtaguri","reason":"scurt","score":1-10,"violates":true/false,"emph":[max 3 secunde absolute ale replicilor cele mai puternice],"keys":[max 6 cuvinte cheie din clip, exact cum apar în transcript]}}]
 Transcript:
-{T}"""
-try: L = llm(P, ('gemini', 'nvidia'))
-except Exception as e: fail('gemini', str(e))
+{tr}"""
+try: L = llm(cprompt(N2, T), ('gemini', 'nvidia'))
+except Exception as e1:
+    print('Gemini/NIM au esuat, trec pe Groq pe ferestre:', e1, flush=True); L = []; wins = []; cur = []
+    for a_, b_, t_ in SG or [(w[1], w[2], w[0]) for w in W]:
+        if cur and a_ - cur[0][0] > 480: wins.append(cur); cur = []
+        cur.append((a_, b_, t_))
+    if cur: wins.append(cur)
+    for k_, wn in enumerate(wins):
+        try: L += llm(cprompt(3, '\n'.join(f'[{int(a_)}] {t_}' for a_, b_, t_ in wn)), ('groq',))
+        except Exception as e2: print('fereastra', k_, 'esuata:', e2, flush=True)
+        time.sleep(4)
+    if not L: fail('gemini', str(e1))
 ws = [x[0] for x in SG] or [w[1] for w in W]; we = [x[1] for x in SG] or [w[2] for w in W]; cands = []
 for c in sorted([x for x in L if isinstance(x, dict) and isinstance(x.get('start'), (int, float)) and isinstance(x.get('end'), (int, float))], key=lambda c: -float(c.get('score') or 0)):
     if c.get('violates'): continue
@@ -125,7 +159,7 @@ Răspunde DOAR cu JSON: [{{"id":0,"score":7.5,"violates":false,"why":"max 12 cuv
 Candidate:
 """ + '\n'.join(f"[{i}] ({c['end'] - c['start']:.0f}s) {excerpt(c)}" for i, c in enumerate(cands))
     try:
-        for x in llm(PJ, ('nvidia', 'gemini')):
+        for x in llm(PJ, ('nvidia', 'gemini', 'groq')):
             if isinstance(x, dict) and 0 <= int(x.get('id', -1)) < len(cands):
                 c = cands[int(x['id'])]; c['jscore'] = float(x.get('score') or 0); c['why'] = x.get('why', ''); c['violates'] = bool(x.get('violates')) or c.get('violates', False)
     except Exception as e: print('judecator esuat:', e, flush=True)
@@ -146,7 +180,7 @@ Răspunde DOAR cu JSON: [{{"id":0,"hook":"...","alts":["...","..."],"desc":"..."
 Clipuri:
 """ + '\n'.join(f"[{i}] {excerpt(c, 700)}" for i, c in enumerate(cl))
 try:
-    for x in llm(PH, ('nvidia', 'gemini')):
+    for x in llm(PH, ('nvidia', 'gemini', 'groq')):
         if isinstance(x, dict) and 0 <= int(x.get('id', -1)) < len(cl):
             c = cl[int(x['id'])]
             if x.get('hook'): c['hook'] = str(x['hook'])
@@ -157,47 +191,87 @@ mark('selectie_ai', T2)
 prog(45, f'{len(cl)} momente alese, încep randarea')
 
 # 4. subtitrari + hook (ASS)
+FONTS = {'impl': ('Montserrat', -1, 1.0), 'montserrat': ('Montserrat', -1, 1.0), 'poppins': ('Poppins', -1, 1.0), 'anton': ('Anton', 0, 1.1), 'bebas': ('Bebas Neue', 0, 1.3), 'bangers': ('Bangers', 0, 1.15), 'archivo': ('Archivo Black', 0, 0.95)}
+def get_fonts():
+    os.makedirs('fonts', exist_ok=True)
+    for p in ('anton/Anton-Regular.ttf', 'bebasneue/BebasNeue-Regular.ttf', 'bangers/Bangers-Regular.ttf', 'archivoblack/ArchivoBlack-Regular.ttf', 'poppins/Poppins-Bold.ttf'):
+        f = 'fonts/' + p.split('/')[1]
+        if os.path.exists(f) and os.path.getsize(f) > 1000: continue
+        try: open(f, 'wb').write(requests.get('https://raw.githubusercontent.com/google/fonts/main/ofl/' + p, timeout=20).content)
+        except Exception as e: print('font esuat', p, e, flush=True)
+get_fonts()
+# sz = marime de baza, mw = cuvinte pe rand (implicit), up = MAJUSCULE implicit
 CAPS = {
-    'simplu':  dict(sz=62, b=-1, prim='&H00FFFFFF', sec='&H00FFFFFF', oc='&H00000000', ol=0, sh=3, up=0, mw=1, mc=99, cur=None, pop=0, key=None),
-    'clasic':  dict(sz=64, b=-1, prim='&H00FFFFFF', sec='&H00FFFFFF', oc='&H00000000', ol=6, sh=0, up=1, mw=3, mc=18, cur='&H00FFFF&', pop=118, key='&H5A5AFF&'),
-    'hormozi': dict(sz=76, b=-1, prim='&H00FFFFFF', sec='&H00FFFFFF', oc='&H00000000', ol=9, sh=3, up=1, mw=2, mc=14, cur='&H00FF66&', pop=125, key='&H00D7FF&'),
-    'pop':     dict(sz=108, b=-1, prim='&H00FFFFFF', sec='&H00FFFFFF', oc='&H00000000', ol=10, sh=0, up=1, mw=1, mc=99, cur='&H00FFFFFF&', pop=135, key='&H00E1FF&', mv=560),
-    'karaoke': dict(sz=58, b=-1, prim='&H0000E1FF', sec='&H00FFFFFF', oc='&H00000000', ol=5, sh=0, up=1, mw=4, mc=26, cur=None, pop=0, key=None, kar=1),
-    'minimal': dict(sz=56, b=0, prim='&H00FFFFFF', sec='&H00FFFFFF', oc='&H00000000', ol=0, sh=4, up=0, mw=5, mc=30, cur=None, pop=0, key=None),
-    'neon':    dict(sz=62, b=-1, prim='&H00FFFFFF', sec='&H00FFFFFF', oc='&H00FFFF00', ol=3, sh=0, up=1, mw=3, mc=18, cur='&HFF50FF&', pop=0, key=None, glow=1),
+    'karaoke': dict(sz=62, mw=3, up=1), 'evid': dict(sz=62, mw=3, up=1), 'word': dict(sz=120, mw=1, up=1),
+    'clasic': dict(sz=64, mw=3, up=1), 'colorat': dict(sz=64, mw=3, up=1), 'neon': dict(sz=64, mw=3, up=1),
+    'cutie': dict(sz=60, mw=3, up=1), 'simplu': dict(sz=62, mw=1, up=0), 'fara': dict(sz=62, mw=3, up=0),
 }
+CAPN = {'hormozi': 'evid', 'pop': 'word', 'minimal': 'simplu'}
+def bgr(h, dflt='FFE600'):
+    h = (h or '').lstrip('#')
+    if not re.fullmatch(r'[0-9a-fA-F]{6}', h): h = dflt
+    return f'&H00{h[4:6]}{h[2:4]}{h[0:2]}&'.upper().replace('&H', '&H', 1)
+def cfg():
+    cap = CAPN.get(J.get('cap'), J.get('cap')); cap = cap if cap in CAPS else 'clasic'
+    st = dict(CAPS[cap]); st['name'] = cap
+    fn, bold, fk = FONTS.get(J.get('font'), FONTS['impl'])
+    st['font'] = fn; st['b'] = bold
+    st['sz'] = int(st['sz'] * {'mic': .85, 'mare': 1.25}.get(J.get('size'), 1.0) * fk)
+    try: st['mw'] = max(1, min(5, int(J.get('wpl') or st['mw'])))
+    except Exception: pass
+    st['col'] = bgr(J.get('color'))
+    lit = J.get('lit'); st['maj'] = True if lit == 'maj' else (False if lit == 'norm' else bool(st['up']))
+    pos = J.get('pos'); st['an'], st['mv'] = {'sus': (8, 520), 'mijloc': (5, 0)}.get(pos, (2, 640))
+    return st
 def hdr(st):
-    return ("[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\n[V4+ Styles]\nFormat: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding\n"
-            f"Style: S,Montserrat,{st['sz']},{st['prim']},{st['sec']},{st['oc']},&H96000000,{st['b']},0,0,0,100,100,0,0,1,{st['ol']},{st['sh']},2,150,150,{st.get('mv', 640)},1\n"
-            "Style: H,Montserrat,56,&H00FFFFFF,&H00FFFFFF,&H002E1DE1,&H00000000,-1,0,0,0,100,100,0,0,3,16,0,8,120,120,300,1\n"
-            "[Events]\nFormat: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text\n")
+    c = st['col']; n = st['name']; sz = st['sz']
+    bs, ol, sh, oc, pr = 1, 6, 0, '&H00000000&', '&H00FFFFFF&'
+    if n == 'simplu': ol, sh = 0, 3
+    elif n == 'cutie': bs, ol, oc = 3, 14, '&H00000000&'
+    elif n == 'neon': ol, oc = 2, c
+    elif n == 'word': pr = c
+    elif n == 'colorat': pr = c
+    hd = J.get('hookd', 'cutie'); hf = FONTS.get(J.get('font'), FONTS['impl'])
+    hbox = '&H002E1DE1'
+    S = lambda *a: 'Style: ' + ','.join(str(x) for x in a) + '\n'
+    return ('[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\nWrapStyle: 0\n[V4+ Styles]\nFormat: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding\n'
+            + S('S', st['font'], sz, pr, pr, oc, '&H96000000', st['b'], 0, 0, 0, 100, 100, 0, 0, bs, ol, sh, st['an'], 150, 150, st['mv'], 1)
+            + S('B', st['font'], sz, '&H00FFFFFF&', '&H00FFFFFF&', c, '&H00000000', st['b'], 0, 0, 0, 100, 100, 0, 0, 3, 12, 0, st['an'], 150, 150, st['mv'], 1)
+            + S('H', hf[0], int(58 * hf[2]), '&H00FFFFFF', '&H00FFFFFF', hbox, '&H00000000', hf[1], 0, 0, 0, 100, 100, 0, 0, 3, 16, 0, 8, 120, 120, 300, 1)
+            + S('G', hf[0], int(76 * hf[2]), '&H00FFFFFF' if hd == 'neon' else c, '&H00FFFFFF', '&H00000000' if hd != 'neon' else c, '&H00000000', hf[1], 0, 0, 0, 100, 100, 0, 0, 1, 8 if hd != 'neon' else 3, 0, 8, 100, 100, 300, 1)
+            + '[Events]\nFormat: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text\n')
 def tm(t): return f"{int(t // 3600)}:{int(t % 3600 // 60):02d}:{t % 60:05.2f}"
-def fm(j, x, k, fx, ks, st):
-    u = x[0].upper() if st['up'] else x[0]
-    if st['cur'] is None: return u
-    if j == k: return '{\\c' + st['cur'] + ('\\fscx' + str(st['pop']) + '\\fscy' + str(st['pop']) + '\\t(0,140,\\fscx100\\fscy100)' if (fx and st['pop']) else '') + '}' + u + '{\\r}'
-    return ('{\\c' + st['key'] + '}' + u + '{\\r}') if (fx and st['key'] and x[0].lower().strip('.,!?') in ks) else u
-def groups(CW, st):
-    G = []; cur = []
-    for x in CW:
-        if cur and (len(cur) >= st['mw'] or sum(len(z[0]) for z in cur) + len(x[0]) > st['mc']): G.append(cur); cur = []
-        cur.append(x)
-    if cur: G.append(cur)
-    return G
 def ass(c, CW, d, splits=()):
-    st = CAPS.get(J.get('cap'), CAPS['clasic']); fx = J.get('fx', True); ks = {k.lower().strip('.,!?') for k in c.get('keys', []) if isinstance(k, str)}; s = hdr(st)
-    pt = lambda ts: '{\\an5\\pos(540,960)}' if any(x <= ts < y for x, y in splits) else ''
+    st = cfg(); n = st['name']; col = '&H' + st['col'][4:]; fx = J.get('fx', True); s = hdr(st)
+    ks = {k.lower().strip('.,!?') for k in c.get('keys', []) if isinstance(k, str)}
+    tx = lambda x: x.upper() if st['maj'] else x
+    pt = lambda ts: '{\\an5\\pos(540,960)}' if any(a <= ts < b for a, b in splits) else ''
+    POP = '\\fscx118\\fscy118\\t(0,140,\\fscx100\\fscy100)'
     if J.get('hook', True) and c.get('hook'):
-        s += f"Dialogue: 0,{tm(0)},{tm(3.1)},H,,0,0,0,,{{\\fad(100,300)" + ("\\fscx70\\fscy70\\t(0,200,\\fscx100\\fscy100)" if fx else "") + f"}}{c['hook'].upper()}\n"
-    if J.get('subs', True):
-        for G in groups(CW, st):
-            if st.get('kar'):
-                t = ''.join('{\\kf' + str(max(1, round(((G[k + 1][1] if k + 1 < len(G) else w[2]) - w[1]) * 100))) + '}' + (w[0].upper() if st['up'] else w[0]) + ' ' for k, w in enumerate(G)).strip()
-                s += f"Dialogue: 0,{tm(G[0][1])},{tm(G[-1][2] + 0.1)},S,,0,0,0,,{pt(G[0][1])}{t}\n"; continue
-            for k, w in enumerate(G):
-                b = G[k + 1][1] if k + 1 < len(G) else w[2]
-                if st.get('glow'): s += f"Dialogue: 0,{tm(w[1])},{tm(b)},S,,0,0,0,,{pt(w[1])}{{\\1a&HFF&\\3c&HFFFF00&\\bord9\\blur9}}{' '.join(x[0].upper() for x in G)}\n"
-                s += f"Dialogue: 1,{tm(w[1])},{tm(b)},S,,0,0,0,,{pt(w[1])}{' '.join(fm(j, x, k, fx, ks, st) for j, x in enumerate(G))}\n"
+        h = c['hook'].upper(); hd = J.get('hookd', 'cutie'); a = '{\\fad(120,300)\\move(540,345,540,300,0,260)\\fscx55\\fscy55\\t(0,200,\\fscx112\\fscy112)\\t(200,360,\\fscx100\\fscy100)}'
+        if hd == 'neon': s += f"Dialogue: 0,{tm(0)},{tm(3.4)},G,,0,0,0,,{a[:-1]}\\1a&HFF&\\3c{col}\\bord10\\blur10}}{h}\n"
+        s += f"Dialogue: 1,{tm(0)},{tm(3.4)},{'H' if hd == 'cutie' else 'G'},,0,0,0,,{a}{h}\n"
+    if fx: s += f"Dialogue: 2,{tm(0)},{tm(d)},S,,0,0,0,,{{\\an7\\pos(0,1906)\\bord0\\shad0\\1c&H002E1DE1&\\fscx1\\p1\\t(0,{int(d * 1000)},\\fscx100)}}m 0 0 l 1080 0 l 1080 8 l 0 8\n"
+    if not J.get('subs', True) or n == 'fara': return s
+    G_, cur = [], []
+    for x in CW:
+        if cur and (len(cur) >= st['mw'] or sum(len(z[0]) for z in cur) + len(x[0]) > 24): G_.append(cur); cur = []
+        cur.append(x)
+    if cur: G_.append(cur)
+    for G in G_:
+        for k, w in enumerate(G):
+            b = G[k + 1][1] if k + 1 < len(G) else w[2]; head = f"{tm(w[1])},{tm(b)}"
+            if n == 'word': s += f"Dialogue: 1,{head},S,,0,0,0,,{pt(w[1])}{{\\an5\\pos(540,960)\\fscx80\\fscy80\\t(0,110,\\fscx108\\fscy108)\\t(110,200,\\fscx100\\fscy100)}}{tx(w[0])}\n"; continue
+            plain = ' '.join(tx(x[0]) for x in G)
+            if n == 'karaoke': t = ' '.join(('{\\c' + col + POP + '}' + tx(x[0]) + '{\\r}') if j == k else tx(x[0]) for j, x in enumerate(G))
+            elif n == 'evid':
+                s += f"Dialogue: 0,{head},B,,0,0,0,,{pt(w[1])}" + ' '.join(('{\\alpha&H00&}' if j == k else '{\\alpha&HFF&}') + tx(x[0]) for j, x in enumerate(G)) + '\n'
+                t = plain
+            elif n == 'neon':
+                s += f"Dialogue: 0,{head},S,,0,0,0,,{pt(w[1])}{{\\1a&HFF&\\3c{col}\\bord10\\blur10}}{plain}\n"; t = plain
+            elif n == 'clasic': t = ' '.join(('{\\c' + col + '}' + tx(x[0]) + '{\\r}') if (fx and x[0].lower().strip('.,!?') in ks) else tx(x[0]) for x in G)
+            else: t = plain
+            s += f"Dialogue: 1,{head},S,,0,0,0,,{pt(w[1])}{t}\n"
     return s
 
 # --- taieturi pe liniste reala (energie audio), scene, layout pe scene, tracking
@@ -305,7 +379,7 @@ def fgraph(i, K, plan, S0, w, h, cw, Zf, Xf):
             p += chain(i, sb, f'v{k}' if m == 1 else f'u{k}_{j}', w, h, cw, Zf(off, sb['b'] - sb['a']) if one else None, Xf(sb) if one else None)
         if m > 1: p += ''.join(f'[u{k}_{j}]' for j in range(m)) + f'concat=n={m}:v=1:a=0[v{k}];'
     p += ''.join(f'[v{k}][a{k}]' for k in range(len(K))) + f'concat=n={len(K)}:v=1:a=1[vc][ac0];[ac0]loudnorm=I=-14:TP=-1.5:LRA=9[ac];'
-    return p + f"[vc]unsharp=5:5:0.5,ass=c{i}.ass[vo]"
+    return p + f"[vc]" + ("eq=contrast=1.05:saturation=1.1," if J.get('fx', True) else "") + f"unsharp=5:5:0.5,ass=c{i}.ass:fontsdir=fonts[vo]"
 
 # 5. randare: ffmpeg (tracking, layout pe scene, taieri, zoom, subtitrari) multi-thread, clipuri in paralel
 from concurrent.futures import ThreadPoolExecutor
@@ -365,9 +439,9 @@ def render(i, c):
         em = [e for e in em if e is not None and 0.3 < e < D - 0.3 and all(abs(e - b) > 0.5 for b in bs)][:3]
     def Zf(off, ln):
         if not fx: return None
-        tv = f'(t+{off:.3f})'; z = f'(1+0.02*{tv}/{D:.2f}'; zz = [(x, y) for x, y in zp if y > off and x < off + ln]; ee = [e for e in em if off - 0.5 < e < off + ln + 0.5]
-        if zz: z += '+0.05*(' + '+'.join(f'between({tv},{x:.3f},{y:.3f})' for x, y in zz) + ')'
-        if ee: z += '+0.05*(' + '+'.join(f'max(0,1-abs({tv}-{e:.2f})/0.5)' for e in ee) + ')'
+        tv = f'(t+{off:.3f})'; z = f'(1+0.035*{tv}/{D:.2f}'; zz = [(x, y) for x, y in zp if y > off and x < off + ln]; ee = [e for e in em if off - 0.5 < e < off + ln + 0.5]
+        if zz: z += '+0.08*(' + '+'.join(f'between({tv},{x:.3f},{y:.3f})' for x, y in zz) + ')'
+        if ee: z += '+0.08*(' + '+'.join(f'max(0,1-abs({tv}-{e:.2f})/0.5)' for e in ee) + ')'
         return z + ')'
     def Xf(sb):
         P_ = [(tt, x) for tt, x in tx if sb['a'] - 0.5 <= tt <= sb['b'] + 0.5]
