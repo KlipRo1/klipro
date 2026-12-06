@@ -378,31 +378,31 @@ def fgraph(i, K, plan, S0, w, h, cw, Zf, Xf):
             off = S0[k] + sb['a'] - a; one = sb['mode'][0] == 'one'
             p += chain(i, sb, f'v{k}' if m == 1 else f'u{k}_{j}', w, h, cw, Zf(off, sb['b'] - sb['a']) if one else None, Xf(sb) if one else None)
         if m > 1: p += ''.join(f'[u{k}_{j}]' for j in range(m)) + f'concat=n={m}:v=1:a=0[v{k}];'
-    p += ''.join(f'[v{k}][a{k}]' for k in range(len(K))) + f'concat=n={len(K)}:v=1:a=1[vc][ac0];[ac0]loudnorm=I=-14:TP=-1.5:LRA=9[ac];'
+    p += ''.join(f'[v{k}][a{k}]' for k in range(len(K))) + f'concat=n={len(K)}:v=1:a=1[vc][ac0];[ac0]loudnorm=I=-14:TP=-1.5:LRA=9,aresample=48000[ac];'
     return p + f"[vc]" + ("eq=contrast=1.05:saturation=1.1," if J.get('fx', True) else "") + f"unsharp=5:5:0.5,ass=c{i}.ass:fontsdir=fonts[vo]"
 
 # 5. randare: ffmpeg (tracking, layout pe scene, taieri, zoom, subtitrari) multi-thread, clipuri in paralel
 from concurrent.futures import ThreadPoolExecutor
 import shutil, threading
-done = [0]; lock = threading.Lock(); YU = None
+done = [0]; lock = threading.Lock(); YU = None; CT = {}
 if J.get('track', True):
     try:
         bb = requests.get('https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx', timeout=60).content
         if len(bb) > 100000: open('yunet.onnx', 'wb').write(bb); cv2.FaceDetectorYN.create('yunet.onnx', '', (320, 320), 0.6, 0.3, 5000); YU = 'yunet.onnx'
     except Exception as e: YU = None; print('YuNet indisponibil, folosesc Haar:', e)
 def render(i, c):
-    t0 = c['start']; s0 = max(0, t0 - 3); cf = f'ck{i}.txt'
+    tR0 = time.time(); t0 = c['start']; s0 = max(0, t0 - 3); cf = f'ck{i}.txt'
     if os.path.exists(CK): shutil.copy(CK, cf)
     ok_ = False
     for cl_ in CL + [None]:
         for z in glob.glob(f'seg{i}.*'): os.remove(z)
-        p = yt(['-f', f'bv*[height<={Q}]+ba/b[height<={Q}]', '--download-sections', f'*{s0:.2f}-{c["end"] + 1:.2f}', '--force-keyframes-at-cuts', '--merge-output-format', 'mp4', '-o', f'seg{i}.%(ext)s'], cf, cl_)
+        p = yt(['-f', f'bv*[height<={Q}]+ba/b[height<={Q}]', '--download-sections', f'*{s0:.2f}-{c["end"] + 1:.2f}', '--force-keyframes-at-cuts', '--downloader-args', 'ffmpeg_o:-preset ultrafast -crf 16', '--merge-output-format', 'mp4', '-o', f'seg{i}.%(ext)s'], cf, cl_)
         if p.returncode == 0 and os.path.exists(f'seg{i}.mp4'):
             if hok(f'seg{i}.mp4'): ok_ = True; break
             os.replace(f'seg{i}.mp4', f'low{i}.mp4')
     if not ok_ and os.path.exists(f'low{i}.mp4'): os.replace(f'low{i}.mp4', f'seg{i}.mp4')
     assert os.path.exists(f'seg{i}.mp4'), p.stderr[-200:]
-    f = f'seg{i}.mp4'
+    f = f'seg{i}.mp4'; tR1 = time.time()
     st = json.loads(sp.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height,r_frame_rate', '-of', 'json', f], capture_output=True, text=True).stdout)['streams'][0]
     w, h = st['width'], st['height']; fa_, fb_ = st['r_frame_rate'].split('/'); fps = float(fa_) / float(fb_)
     E = load_env(f); K = keeps(t0, c['end'], s0, fps, E); m, D, S0 = tmap(K)
@@ -456,7 +456,9 @@ def render(i, c):
             o = S0[k] + sb['a'] - a
             if sb['mode'][0] == 'two': splits.append((o, o + sb['b'] - sb['a']))
     open(f'c{i}.ass', 'w').write(ass(c, CW, D, splits)); open(f'fg{i}.txt', 'w').write(fgraph(i, K, plan, S0, w, h, cw, Zf, Xf))
-    sp.run(['ffmpeg', '-y', '-v', 'error', '-f', 'lavfi', '-i', 'anullsrc=d=0.1', '-filter_complex_script', f'fg{i}.txt', '-map', '[vo]', '-map', '[ac]', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', '-maxrate', '7M', '-bufsize', '14M', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-c:a', 'aac', '-b:a', '128k', f'{OUT}/clip{i + 1}.mp4'], check=True)
+    tR2 = time.time()
+    sp.run(['ffmpeg', '-y', '-v', 'error', '-f', 'lavfi', '-i', 'anullsrc=d=0.1', '-filter_complex_script', f'fg{i}.txt', '-map', '[vo]', '-map', '[ac]', '-c:v', 'libx264', '-preset', 'veryfast', '-profile:v', 'high', '-crf', '20', '-maxrate', '7M', '-bufsize', '14M', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-c:a', 'aac', '-b:a', '160k', f'{OUT}/clip{i + 1}.mp4'], check=True)
+    CT[i + 1] = {'download': round(tR1 - tR0), 'analiza': round(tR2 - tR1), 'ffmpeg': round(time.time() - tR2)}; print('timp clip', i + 1, CT[i + 1], flush=True)
     sp.run(['ffmpeg', '-y', '-v', 'error', '-ss', '1.0', '-i', f'{OUT}/clip{i + 1}.mp4', '-frames:v', '1', '-vf', 'scale=360:-2', '-q:v', '4', f'{OUT}/thumb{i + 1}.jpg'])
     with lock: done[0] += 1; prog(45 + int(52 * done[0] / len(cl)), f'{done[0]}/{len(cl)} clipuri gata')
     return D
@@ -470,4 +472,4 @@ with ThreadPoolExecutor(3) as ex: meta = [m for m in ex.map(job, enumerate(cl)) 
 mark('randare', T4); mark('total', T0)
 prog(99, 'Salvez clipurile')
 json.dump(meta, open(OUT + '/meta.json', 'w'), ensure_ascii=False)
-json.dump({'ok': bool(meta), 'code': '' if meta else 'render', 'n': len(meta), 'timing': TM}, open(OUT + '/result.json', 'w'))
+json.dump({'ok': bool(meta), 'code': '' if meta else 'render', 'n': len(meta), 'timing': TM, 'clip_timing': CT}, open(OUT + '/result.json', 'w'))
