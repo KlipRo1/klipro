@@ -21,9 +21,24 @@ jobs:
           python-version: '3.12'
       - name: install
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-montserrat
-          pip install -q -U "yt-dlp[default]" bgutil-ytdlp-pot-provider requests opencv-python-headless==4.10.0.84 numpy
-          nohup docker run -d --init -p 4416:4416 brainicism/bgutil-ytdlp-pot-provider >/tmp/bg.log 2>&1 &
+          # man-db din apt poate dura minute pe Ubuntu 24.04 -> oprit; fara man/doc
+          echo 'set man-db/auto-update false' | sudo debconf-communicate >/dev/null 2>&1 || true
+          sudo dpkg-reconfigure -f noninteractive man-db >/dev/null 2>&1 || true
+          sudo rm -f /var/lib/man-db/auto-update
+          printf 'path-exclude=/usr/share/man/*\npath-exclude=/usr/share/doc/*\npath-exclude=/usr/share/info/*\n' | sudo tee /etc/dpkg/dpkg.cfg.d/01_nodoc >/dev/null
+          T0=$(date +%s)
+          ( sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ffmpeg fontconfig fonts-dejavu-core fonts-montserrat; rc=$?; echo "apt: $(( $(date +%s) - T0 ))s"; exit $rc ) > /tmp/apt.log 2>&1 &
+          PA=$!
+          ( pip install -q -U "yt-dlp[default]" bgutil-ytdlp-pot-provider requests opencv-python-headless==4.10.0.84 numpy; rc=$?; echo "pip: $(( $(date +%s) - T0 ))s"; exit $rc ) > /tmp/pip.log 2>&1 &
+          PP=$!
+          ( docker pull -q brainicism/bgutil-ytdlp-pot-provider >/dev/null && docker run -d --init -p 4416:4416 brainicism/bgutil-ytdlp-pot-provider >/dev/null; echo "docker: $(( $(date +%s) - T0 ))s" ) > /tmp/bg.log 2>&1 &
+          PD=$!
+          wait $PA || { cat /tmp/apt.log; exit 1; }
+          wait $PP || { cat /tmp/pip.log; exit 1; }
+          wait $PD || true
+          cat /tmp/apt.log /tmp/pip.log /tmp/bg.log | grep -E '^(apt|pip|docker):' || true
+          echo "filtre ffmpeg gasite (trebuie 2): $(ffmpeg -hide_banner -filters 2>/dev/null | grep -cE ' (ass|loudnorm) ')"
+          echo "install total: $(( $(date +%s) - T0 ))s"
       - name: 1 - fara cookies
         env:
           STORAGE_TOKEN: ${{ secrets.STORAGE_TOKEN }}
