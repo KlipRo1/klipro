@@ -458,19 +458,31 @@ def xexpr(pts, X0):
     for (ta, xa), (tb, xb) in reversed(list(zip(pts, pts[1:]))):
         if tb - ta > 1e-3: X = f'if(lt(t,{tb:.3f}),{xa:.1f}+({xb - xa:.1f})*(t-{ta:.3f})/{tb - ta:.3f},{X})'
     return f'if(lt(t,{pts[0][0]:.3f}),{pts[0][1]:.1f},{X})'
+def fill_faces(out):
+    """o fata vazuta in cadrul dinainte SI in cel de dupa, dar ratata la mijloc, se pune la loc (detectorul clipeste); nu inventeaza fete la taieturi"""
+    def near(p, q): return abs(p[0] - q[0]) < 0.6 * max(p[2], q[2]) and abs(p[1] - q[1]) < 0.6 * max(p[3], q[3])
+    res = []
+    for k, fl in enumerate(out):
+        cur = list(fl)
+        if 0 < k < len(out) - 1:
+            for p in out[k - 1]:
+                m = next((q for q in out[k + 1] if near(p, q)), None)
+                if m is not None and not any(near(p, c) for c in cur): cur.append(tuple((a + b) / 2 for a, b in zip(p, m)))
+        res.append(sorted(cur))
+    return res
 def faces_for(f, a0, dur, w, h):
-    sw = 480; sh = int(h * sw / w) // 2 * 2
+    sw = 640 if w / h >= 1.3 else 480; sh = int(h * sw / w) // 2 * 2  # cadre largi: fetele sunt mici, deci rezolutie mai mare
     raw = sp.run(['ffmpeg', '-v', 'error', '-ss', str(a0), '-t', str(dur), '-i', f, '-vf', f'fps=3,scale={sw}:{sh}', '-pix_fmt', 'bgr24', '-f', 'rawvideo', '-'], capture_output=True).stdout
     fs = sw * sh * 3; n = len(raw) // fs
-    det = cv2.FaceDetectorYN.create(YU, '', (sw, sh), 0.6, 0.3, 5000) if YU else cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
+    det = cv2.FaceDetectorYN.create(YU, '', (sw, sh), 0.5, 0.3, 5000) if YU else cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
     if not YU and det.empty(): return [[] for _ in range(n)]
     out = []
     for k in range(n):
         im = np.frombuffer(raw, np.uint8, fs, k * fs).reshape(sh, sw, 3)
         if YU: r = det.detect(im)[1]; r = [] if r is None else r
         else: r = det.detectMultiScale(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY), 1.15, 4, minSize=(16, 16))
-        out.append(sorted(((q[0] + q[2] / 2) * w / sw, (q[1] + q[3] / 2) * h / sh, q[2] * w / sw, q[3] * h / sh) for q in r if q[2] * w / sw >= 0.035 * w))
-    return out
+        out.append(sorted(((q[0] + q[2] / 2) * w / sw, (q[1] + q[3] / 2) * h / sh, q[2] * w / sw, q[3] * h / sh) for q in r if q[2] * w / sw >= 0.03 * w))
+    return fill_faces(out)
 def shots(f, a0, dur):
     try:
         r = sp.run(['ffmpeg', '-v', 'info', '-ss', str(a0), '-t', str(dur), '-i', f, '-vf', "scale=320:-2,select='gt(scene,0.30)',showinfo", '-an', '-f', 'null', '-'], capture_output=True, text=True)
@@ -483,17 +495,43 @@ def runs(smp, a0, x, y):
     for k in range(3, len(mf) - 2):
         if mf[k] != mf[k - 1] and len(set(mf[k:k + 3])) == 1 and k - last >= 3 and len(mf) - k >= 3: out.append(a0 + idx[k] / 3); last = k
     return out
+def spn(fs): return max(q[0] + q[2] / 2 for q in fs) - min(q[0] - q[2] / 2 for q in fs)
 def decide(S, w, h, cw):
+    """1 om = ecran plin 9:16 pe el. 2+ oameni = cadru larg (toti se vad). Doua fete care incap in crop primesc ('one','multi'): crop FARA zoom."""
     cnt = [len(x) for x in S]; n = int(np.median(cnt)) if S else 0
-    # 2+ oameni daca cel putin 40% din cadre ii vad (detectorul mai rateaza pe cadrele largi)
+    # 2+ oameni daca cel putin 25% din cadre ii vad (detectorul rateaza fete in profil / care se uita in jos)
     if len(cnt) >= 3:
-        n2 = max([c for c in set(cnt) if sum(k >= c for k in cnt) >= 0.4 * len(cnt)] or [0])
-        if n2 > n and sum(k == n2 for k in cnt) >= 2: n = n2
+        n2 = max([c for c in set(cnt) if sum(k >= c for k in cnt) >= 0.25 * len(cnt)] or [0])
+        if n2 > n and sum(k >= n2 for k in cnt) >= 2: n = n2
     if J.get('layout') == 'crop' or n == 0 or w / h < 1.3: return ('one', None)
-    fa = np.mean([[list(fc) for fc in x] for x in S if len(x) == n], axis=0)
-    span = max(fc[0] + fc[2] / 2 for fc in fa) - min(fc[0] - fc[2] / 2 for fc in fa)
-    if span <= cw * 0.92: return ('one', None)
-    return ('two', fa) if (n == 2 and J.get('layout') == 'stack') else ('wide', fa)
+    if n == 1:
+        # chiar daca mediana e 1: daca in destule cadre se vad 2 fete departate, nu mai taiem pe unul
+        far = sum(1 for x in S if len(x) >= 2 and spn(x) > 0.6 * cw)
+        if far < max(2, 0.2 * len(S)): return ('one', None)
+        n = 2
+    fr = [x for x in S if len(x) == n] or [x[:n] for x in S if len(x) >= n]
+    fa = np.mean([[list(fc) for fc in x] for x in fr], axis=0) if fr else None
+    if fa is None: return ('wide', None)
+    lay = J.get('layout', 'auto')
+    if n == 2 and lay == 'stack': return ('two', fa)
+    if lay == 'wide': return ('wide', fa)
+    unstable = sum(1 for x in S if len(x) >= 2 and spn(x) > 0.6 * cw) >= max(2, 0.2 * len(S))
+    # 2 fete apropiate, incap in crop cu rezerva => crop fara zoom
+    if spn(fa) <= cw * 0.6 and not unstable: return ('one', 'multi')
+    # 2 oameni departati, clari si stabili => split sus/jos (fiecare pe jumatate de ecran); altfel cadru larg
+    if n == 2 and lay == 'auto' and split_ok(S, fa, w, h): return ('two', fa)
+    return ('wide', fa)
+def split_ok(S, fa, w, h):
+    """split doar cand e sigur: ambele fete in >=60% din cadre, destul de mari, nu se plimba mult si cele 2 crop-uri nu se suprapun"""
+    fr = [x for x in S if len(x) == 2]
+    if len(fr) < 3 or len(fr) < 0.6 * len(S): return False
+    if min(float(np.mean([x[k][2] for x in fr])) for k in (0, 1)) < 0.05 * w: return False
+    c = two_crops(fa, w, h); cw2 = c[0][0]
+    for k in (0, 1):
+        xs = np.array([x[k][0] for x in fr]); lo, hi = np.percentile(xs, [10, 90])
+        if hi - lo > 0.3 * cw2: return False
+    ov = max(0, min(c[0][2], c[1][2]) + cw2 - max(c[0][2], c[1][2]))
+    return ov <= 0.25 * cw2 and abs(fa[0][0] - fa[1][0]) >= 0.5 * cw2
 def two_crops(fa, w, h):
     ph = OH // 2; ar = OW / ph; ch = float(np.clip(np.mean([fc[3] for fc in fa]) * 4.6, 0.5 * h, h)); cw2 = ch * ar
     if cw2 > w: cw2 = w; ch = cw2 / ar
@@ -571,12 +609,23 @@ def director(f, x, y, fa, w, h, cw, spans, E):
     if n == 2 and (not info or info['spm'] >= DIR['spm']): return [('md', x, y, ('two', fa))], ('split sus/jos (dialog rapid)' if info else 'split sus/jos (vorbitor neclar)') + st
     if info: return [('spk', a, b, i) for a, b, i in info['segs']], 'ecran plin pe vorbitor' + st
     return [('md', x, y, ('wide', fa))], 'cadru larg (vorbitor neclar)'
+def xf2(TW, sb, w, h):
+    """x-ul fiecarui crop din split, urmarit in timp (netezit); fara date = pozitia medie fixa"""
+    fa = sb['mode'][1]; c = two_crops(fa, w, h); out = []
+    for k in (0, 1):
+        P_ = [(tt, x) for tt, x in TW.get(id(fa), [[], []])[k] if sb['a'] - 0.5 <= tt <= sb['b'] + 0.5]
+        if len(P_) < 2: out.append(f'{c[k][2]}'); continue
+        ys = np.array([x for _, x in P_]); kk = 7
+        if len(ys) >= 3: ys = np.convolve(np.pad(ys, kk // 2, mode='edge'), np.ones(kk) / kk, mode='valid')
+        pts = [(max(0.0, tt - sb['a']), float(y)) for (tt, _), y in zip(P_, ys)]
+        out.append(xexpr(pts, f'{pts[0][1]:.1f}'))
+    return out
 def chain(i, sb, lab, w, h, cw, Z, X):
     tr = f"movie=seg{i}.mp4:seek_point={max(0, sb['a'] - 0.5):.3f}:streams=dv[m{lab}];[m{lab}]trim=start={sb['a']:.4f}:end={sb['b']:.4f},setpts=PTS-STARTPTS,"
     mode, par = sb['mode']
     if mode == 'two':
         c = two_crops(par, w, h)
-        return tr + f"split=2[{lab}p][{lab}q];[{lab}p]crop={c[0][0]}:{c[0][1]}:{c[0][2]}:{c[0][3]},scale={OW}:{OH // 2}:flags=lanczos[{lab}t];[{lab}q]crop={c[1][0]}:{c[1][1]}:{c[1][2]}:{c[1][3]},scale={OW}:{OH // 2}:flags=lanczos[{lab}b];[{lab}t][{lab}b]vstack=inputs=2,setsar=1[{lab}];"
+        return tr + f"split=2[{lab}p][{lab}q];[{lab}p]crop={c[0][0]}:{c[0][1]}:'{X[0] if X else c[0][2]}':{c[0][3]},scale={OW}:{OH // 2}:flags=lanczos[{lab}t];[{lab}q]crop={c[1][0]}:{c[1][1]}:'{X[1] if X else c[1][2]}':{c[1][3]},scale={OW}:{OH // 2}:flags=lanczos[{lab}b];[{lab}t][{lab}b]vstack=inputs=2,setsar=1[{lab}];"
     if mode == 'square':
         sd, sx, sy = par; SQY = 400
         if J.get('blur', True):
@@ -595,7 +644,7 @@ def fgraph(i, K, plan, S0, w, h, cw, Zf, Xf):
         m = len(plan[k])
         for j, sb in enumerate(plan[k]):
             off = S0[k] + sb['a'] - a; one = sb['mode'][0] == 'one'
-            p += chain(i, sb, f'v{k}' if m == 1 else f'u{k}_{j}', w, h, cw, Zf(off, sb['b'] - sb['a']) if one else None, Xf(sb) if one else None)
+            p += chain(i, sb, f'v{k}' if m == 1 else f'u{k}_{j}', w, h, cw, Zf(off, sb['b'] - sb['a']) if one and sb['mode'][1] != 'multi' else None, Xf(sb) if one or sb['mode'][0] == 'two' else None)
         if m > 1: p += ''.join(f'[u{k}_{j}]' for j in range(m)) + f'concat=n={m}:v=1:a=0[v{k}];'
     p += ''.join(f'[v{k}][a{k}]' for k in range(len(K))) + f'concat=n={len(K)}:v=1:a=1[vc][ac0];[ac0]loudnorm=I=-14:TP=-1.5:LRA=9,aresample=48000[ac];'
     return p + f"[vc]" + ("eq=contrast=1.05:saturation=1.1," if J.get('fx', True) else "") + f"unsharp=5:5:0.5,ass=c{i}.ass:fontsdir=fonts[vo]"
@@ -653,17 +702,18 @@ def render(i, c):
     smp = []; modes = [(a0, b0, ('one', None))]; tx = []
     if J.get('track', True):
         try:
-            smp = faces_for(f, a0, b0 - a0, w, h)
+            with ThreadPoolExecutor(2) as ex_: fsh_ = ex_.submit(shots, f, a0, b0 - a0); smp = faces_for(f, a0, b0 - a0, w, h); sh_ = fsh_.result()
             for j, fl in enumerate(smp):
                 if fl: l_ = min(q[0] - q[2] / 2 for q in fl); r_ = max(q[0] + q[2] / 2 for q in fl); tx.append((a0 + j / 3, float(np.clip((l_ + r_) / 2 - cw / 2, 0, w - cw))))
-            cuts = [x for x in shots(f, a0, b0 - a0) if x - a0 >= 0.6 and b0 - x >= 0.6]; ed = [a0]
+            cuts = [x for x in sh_ if x - a0 >= 0.6 and b0 - x >= 0.6]; ed = [a0]
             for x in cuts:
                 if x - ed[-1] >= 0.6: ed.append(x)
             ed.append(b0); ed2 = []
             for x, y in zip(ed, ed[1:]): ed2 += [x] + [z for z in runs(smp, a0, x, y) if z - x >= 0.6 and y - z >= 0.6]
             ed = ed2 + [b0]; modes = []
             for x, y in zip(ed, ed[1:]):
-                S_ = [smp[j] for j in range(len(smp)) if x <= a0 + j / 3 < y]; modes.append((x, y, decide(S_, w, h, cw)))
+                S_ = [smp[j] for j in range(len(smp)) if x <= a0 + j / 3 < y]; md_ = decide(S_, w, h, cw); modes.append((x, y, md_))
+                print(f'cadru clip {i + 1} [{x:.1f}-{y:.1f}s] fete/cadru med={np.median([len(q) for q in S_]) if S_ else 0:.0f} cu 2+={sum(len(q) >= 2 for q in S_)}/{len(S_)} -> {md_[0]}' + (f'/{md_[1]}' if isinstance(md_[1], str) else ''), flush=True)
         except Exception as e: print('layout esuat, folosesc crop simplu:', e, flush=True); modes = [(a0, b0, ('one', None))]
     TXS = {}
     if J.get('track', True) and J.get('layout', 'auto') == 'square' and w / h >= 1.3 and smp:
@@ -692,8 +742,20 @@ def render(i, c):
                 if not S_: return True
                 wf = [max(q[2] for q in s_) / w for s_ in S_ if s_]
                 return len(wf) >= 0.4 * len(S_) and float(np.median(wf)) >= 0.09
-            modes = [(x, y, ('wide', None) if md[0] == 'one' and md[1] is None and smp and not closeup(x, y) else md) for x, y, md in modes]
+            modes = [(x, y, ('wide', None) if md[0] == 'one' and md[1] in (None, 'multi') and smp and not closeup(x, y) else md) for x, y, md in modes]
+            for x, y, md in modes: print(f'cadru final clip {i + 1} [{x:.1f}-{y:.1f}s] -> {md[0]}' + (f'/{md[1]}' if isinstance(md[1], str) else ''), flush=True)
         except Exception as e: print('cadru inteligent esuat:', e, flush=True)
+    TW = {}
+    for x, y, md in modes:
+        if md[0] == 'two' and md[1] is not None and smp:
+            c2 = two_crops(md[1], w, h); tr = [[], []]
+            for j, fl in enumerate(smp):
+                t_ = a0 + j / 3
+                if not (x - 0.5 <= t_ < y + 0.5) or not fl: continue
+                for k in (0, 1):
+                    q = min(fl, key=lambda z: abs(z[0] - md[1][k][0]))
+                    if abs(q[0] - md[1][k][0]) < 0.5 * c2[0][0]: tr[k].append((t_, float(np.clip(q[0] - c2[0][0] / 2, 0, w - c2[0][0]))))
+            TW[id(md[1])] = tr
     plan = []
     for (ka, kb) in K:
         ed = [ka] + [sn(x) for x, y, md in modes[1:] if ka + 0.3 < x < kb - 0.3] + [kb]; subs = []
@@ -717,8 +779,10 @@ def render(i, c):
         if ee: z += '+0.06*(' + '+'.join(f'max(0,1-abs({tv}-{e:.2f})/0.5)' for e in ee) + ')'
         return z + ')'
     def Xf(sb):
+        if sb['mode'][0] == 'two': return xf2(TW, sb, w, h)
         P_ = [(tt, x) for tt, x in TXS.get(sb['mode'][1], tx) if sb['a'] - 0.5 <= tt <= sb['b'] + 0.5]
         if not P_: return f'{(w - cw) / 2:.1f}'
+        if sb['mode'][1] == 'multi': return f"{float(np.median([x for _, x in P_])):.1f}"  # 2 oameni: cadru fix, fara balans stanga-dreapta
         ys = np.array([x for _, x in P_]); k = 5
         if len(ys) >= 3: ys = np.convolve(np.pad(ys, k // 2, mode='edge'), np.ones(k) / k, mode='valid')
         pts = [(max(0.0, tt - sb['a']), float(y)) for (tt, _), y in zip(P_, ys)]
