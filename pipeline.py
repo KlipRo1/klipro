@@ -244,6 +244,49 @@ while cands and len(cl) < N:
     cl.append(c); seen.append(set(re.findall(r'[a-zăâîșț]{4,}', c.get('topic', '').lower())))
 for c in cl: print(f"moment {c['start']:.0f}-{c['end']:.0f}s final={c['final']:.1f} (llm={c.get('jscore', c.get('score'))}, local={c.get('adj', 0):+.1f}) {c.get('sub', '')} trim={c.get('trim', '-')} lf={ {k: round(v, 2) for k, v in c.get('lf', {}).items()} }", flush=True)
 if not cl: fail('nomoments')
+# --- tăiere finală: clipul începe la hook-ul real și se termină la payoff (fără încălzire, fără coadă)
+TERM = re.compile(r'[.?!…]["”»)]*\s*$')
+def seg_of(c): return [x for x in SG if x[0] >= c['start'] - 0.3 and x[1] <= c['end'] + 0.3]
+def tighten(cl):
+    if not SG: return
+    MIN = max(15.0, LO * 0.6); blocks = []
+    for i, c in enumerate(cl):
+        c['_sg'] = seg_of(c)
+        pre = [x for x in SG if c['start'] - 12 <= x[0] < c['start'] - 0.3][-2:]
+        blocks.append(f"CLIP {i} ({c['end'] - c['start']:.0f}s)\n" + '\n'.join(f"[{j}] ({x[0]:.0f}-{x[1]:.0f}s) {clean_txt(x[2])}" for j, x in enumerate(c['_sg'])) + ('\n(context dinainte, NU face parte din clip: ' + ' / '.join(clean_txt(x[2]) for x in pre) + ')' if pre else ''))
+    PT = f"""Ești editor de shorts. Pentru fiecare clip de mai jos, replicile sunt numerotate [j]. Alege:
+- first = replica de la care trebuie să înceapă clipul: cea care conține HOOK-ul real (afirmația tăioasă, întrebarea, cifra, conflictul). Sari peste încălzire, context lent, introduceri, confirmări și replici care nu se înțeleg fără ce a fost înainte („el\", „asta\", „și atunci\"). Dacă replica 0 e deja hook, first=0.
+- last = replica la care se termină clipul: cea care încheie ideea cu payoff, concluzie sau punchline. Taie coada slabă (mulțumiri, repetări, digresiuni, replici lăsate neterminate).
+Nu scoate mai mult decât e nevoie: clipul trebuie să rămână cu sens complet și de cel puțin {MIN:.0f} secunde. Nu inventa replici.
+Reguli de campanie: {J.get('rules') or 'nu există'}
+Răspunde DOAR cu JSON: [{{"id":0,"first":0,"last":5,"why":"max 10 cuvinte"}}]
+""" + '\n\n'.join(blocks)
+    try: R = llm(PT, ('nvidia', 'gemini', 'groq'))
+    except Exception as e: print('tăiere finală: AI indisponibil:', e, flush=True); R = []
+    for x in R:
+        try:
+            c = cl[int(x['id'])]; sg = c['_sg']; n = len(sg)
+            if n < 2: continue
+            a = max(0, min(int(x.get('first', 0)), n - 1)); b = max(0, min(int(x.get('last', n - 1)), n - 1))
+            if b < a: continue
+            c['_ai'] = (a, b)
+        except Exception: continue
+    for c in cl:
+        sg = c.pop('_sg', None)
+        if not sg or len(sg) < 2: continue
+        a, b = c.pop('_ai', (0, len(sg) - 1))
+        # final pe sfârșit de propoziție: dacă ultima replică e lăsată în aer, urcă cel mult o replică
+        if not TERM.search(sg[b][2].strip()) and b > a and TERM.search(sg[b - 1][2].strip()): b -= 1
+        d = sg[b][1] - sg[a][0]
+        while d < MIN and (a > 0 or b < len(sg) - 1):
+            if b < len(sg) - 1: b += 1
+            else: a -= 1
+            d = sg[b][1] - sg[a][0]
+        if a == 0 and b == len(sg) - 1: continue
+        c['start'], c['end'] = sg[a][0], sg[b][1]; c['cut'] = (a, len(sg) - 1 - b)
+try: tighten(cl)
+except Exception as e: print('tăiere finală eșuată:', e, flush=True)
+for c in cl: print(f"tăiat clip {c['start']:.1f}-{c['end']:.1f}s ({c['end'] - c['start']:.0f}s) cut={c.get('cut', '-')}", flush=True)
 HSD = {'auto': 'alege formula cea mai potrivită pentru fiecare clip', 'intrebare': 'întrebare care provoacă curiozitate', 'soc': 'afirmație șocantă sau contra-intuitivă', 'citat': 'cea mai tare replică din clip, citată exact', 'poveste': 'început in medias res, ca o poveste'}
 prog(44, 'AI scrie hook-urile (3/3)')
 PH = f"""Ești copywriter pentru shorts românești. Pentru fiecare clip scrie hook-ul afișat pe ecran în primele 3 secunde și descrierea postării.
@@ -684,9 +727,36 @@ def render(i, c):
     with lock: done[0] += 1; prog(45 + int(52 * done[0] / len(cl)), f'{done[0]}/{len(cl)} clipuri gata')
     return D
 
+def qc(i, D):
+    """control calitate pe clipul randat: dimensiune, audio, durata, liniste, cadre negre. Intoarce (probleme_grave, avertismente)."""
+    f = f'{OUT}/clip{i + 1}.mp4'; bad = []; warn = []
+    try:
+        pr = json.loads(sp.run(['ffprobe', '-v', 'error', '-show_entries', 'stream=codec_type,width,height,duration', '-show_entries', 'format=duration', '-of', 'json', f], capture_output=True, text=True).stdout)
+        v = [x for x in pr['streams'] if x.get('codec_type') == 'video']; au = [x for x in pr['streams'] if x.get('codec_type') == 'audio']
+        if not v: return ['fara video'], []
+        if (v[0].get('width'), v[0].get('height')) != (1080, 1920): bad.append(f"rezolutie {v[0].get('width')}x{v[0].get('height')}")
+        if not au: bad.append('fara audio')
+        fd = float(pr['format']['duration'])
+        if abs(fd - D) > 2.0: bad.append(f'durata {fd:.1f}s fata de {D:.1f}s asteptat')
+        if au:
+            r = sp.run(['ffmpeg', '-v', 'info', '-i', f, '-vn', '-af', 'volumedetect', '-f', 'null', '-'], capture_output=True, text=True).stderr
+            m = re.search(r'mean_volume:\s*(-?[\d.]+) dB', r)
+            if m and float(m.group(1)) < -45: bad.append(f'audio aproape mut ({m.group(1)} dB)')
+        r = sp.run(['ffmpeg', '-v', 'info', '-i', f, '-an', '-vf', 'blackdetect=d=1.0:pix_th=0.10', '-f', 'null', '-'], capture_output=True, text=True).stderr
+        bl = [float(x) for x in re.findall(r'black_duration:([\d.]+)', r)]
+        if bl and max(bl) >= 1.0: warn.append(f'cadre negre {max(bl):.1f}s')
+    except Exception as e: warn.append(f'qc indisponibil: {e}')
+    return bad, warn
 def job(a):
     i, c = a
-    try: dd = render(i, c); return {'file': f'clip{i + 1}.mp4', 'hook': c.get('hook', ''), 'desc': c.get('desc', ''), 'reason': c.get('why') or c.get('reason', ''), 'score': round(c.get('final', c.get('jscore', c.get('score') or 0)), 1), 'sub': c.get('sub'), 'alts': c.get('alts', []), 'dur': round(dd, 1), 'src_h': SRC_H.get(i + 1)}
+    try:
+        dd = render(i, c); bad, warn = qc(i, dd)
+        if bad:
+            print('clip', i + 1, 'QC esuat:', bad, '- reiau randarea o data', flush=True)
+            dd = render(i, c); bad, warn = qc(i, dd)
+            if bad: print('clip', i + 1, 'QC esuat si a doua oara, il scot:', bad, flush=True); return None
+        if warn: print('clip', i + 1, 'avertisment QC:', warn, flush=True)
+        return {'file': f'clip{i + 1}.mp4', 'hook': c.get('hook', ''), 'desc': c.get('desc', ''), 'reason': c.get('why') or c.get('reason', ''), 'score': round(c.get('final', c.get('jscore', c.get('score') or 0)), 1), 'sub': c.get('sub'), 'alts': c.get('alts', []), 'dur': round(dd, 1), 'src_h': SRC_H.get(i + 1), 'qc': warn}
     except Exception as e: print('clip', i + 1, 'esuat:', e); return None
 T4 = time.time()
 with ThreadPoolExecutor(3) as ex: meta = [m for m in ex.map(job, enumerate(cl)) if m]
