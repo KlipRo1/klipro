@@ -484,7 +484,11 @@ def runs(smp, a0, x, y):
         if mf[k] != mf[k - 1] and len(set(mf[k:k + 3])) == 1 and k - last >= 3 and len(mf) - k >= 3: out.append(a0 + idx[k] / 3); last = k
     return out
 def decide(S, w, h, cw):
-    n = int(np.median([len(x) for x in S])) if S else 0
+    cnt = [len(x) for x in S]; n = int(np.median(cnt)) if S else 0
+    # 2+ oameni daca cel putin 40% din cadre ii vad (detectorul mai rateaza pe cadrele largi)
+    if len(cnt) >= 3:
+        n2 = max([c for c in set(cnt) if sum(k >= c for k in cnt) >= 0.4 * len(cnt)] or [0])
+        if n2 > n and sum(k == n2 for k in cnt) >= 2: n = n2
     if J.get('layout') == 'crop' or n == 0 or w / h < 1.3: return ('one', None)
     fa = np.mean([[list(fc) for fc in x] for x in S if len(x) == n], axis=0)
     span = max(fc[0] + fc[2] / 2 for fc in fa) - min(fc[0] - fc[2] / 2 for fc in fa)
@@ -662,7 +666,7 @@ def render(i, c):
                 S_ = [smp[j] for j in range(len(smp)) if x <= a0 + j / 3 < y]; modes.append((x, y, decide(S_, w, h, cw)))
         except Exception as e: print('layout esuat, folosesc crop simplu:', e, flush=True); modes = [(a0, b0, ('one', None))]
     TXS = {}
-    if J.get('track', True) and J.get('layout', 'auto') in ('auto', 'square') and w / h >= 1.3 and smp:
+    if J.get('track', True) and J.get('layout', 'auto') == 'square' and w / h >= 1.3 and smp:
         try:
             spans = [(x_[1] - s0, x_[2] - s0) for x_ in W if not is_fill(x_[0])]; nm = []
             for x, y, md in modes:
@@ -682,8 +686,13 @@ def render(i, c):
         except Exception as e: print('regie esuata, raman cadru larg:', e, flush=True)
     if J.get('smart', True) and J.get('layout') not in ('crop', 'wide', 'square') and w / h >= 1.3:
         try:
-            M = sal_maps(f, a0, b0 - a0); thr = SENS.get(J.get('sens', 'mid'), 0.38)
-            modes = [(x, y, ('wide', None) if md[0] == 'one' and md[1] is None and wide_needed(M, a0, x, y, tx, w, cw, thr) else md) for x, y, md in modes]
+            # plan apropiat = fata mare (>=9% din latime) in >=40% din cadre => 9:16 pe om; altfel (fete mici / aproape deloc fete) => cadru larg
+            def closeup(x, y):
+                S_ = [smp[j] for j in range(len(smp)) if x <= a0 + j / 3 < y]
+                if not S_: return True
+                wf = [max(q[2] for q in s_) / w for s_ in S_ if s_]
+                return len(wf) >= 0.4 * len(S_) and float(np.median(wf)) >= 0.09
+            modes = [(x, y, ('wide', None) if md[0] == 'one' and md[1] is None and smp and not closeup(x, y) else md) for x, y, md in modes]
         except Exception as e: print('cadru inteligent esuat:', e, flush=True)
     plan = []
     for (ka, kb) in K:
