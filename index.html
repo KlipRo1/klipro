@@ -45,7 +45,7 @@ details.adv{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}de
 <label class="lbl">Regulile campaniei</label><textarea id="ru" rows="4" placeholder="Ex: fără înjurături, fără branduri, fără politică"></textarea>
 <label class="lbl">Câte clipuri</label><div class="seg" data-k="clips"><button data-v="3">3</button><button data-v="5" class="on">5</button><button data-v="8">8</button><button data-v="10">10</button></div>
 <label class="lbl">Durata unui clip</label><div class="seg" data-k="len"><button data-v="20-40">20-40</button><button data-v="30-55">30-55</button><button data-v="40-60" class="on">40-60</button><button data-v="60-90">60-90</button></div>
-<label class="lbl">Calitate</label><div class="seg" data-k="q"><button data-v="1080" class="on">1080p</button><button data-v="720">720p rapid</button></div>
+<label class="lbl">Calitate</label><small style="display:block">Mereu 1080×1920 (HD). Sursa se ia până la 1440p ca imaginea să fie clară.</small>
 <div class="chips" style="margin-top:18px"><label><input id="sb" type="checkbox" checked><span>Subtitrări</span></label><label><input id="hk" type="checkbox" checked><span>Text hook</span></label></div>
 <label class="lbl">Stil subtitrări</label><div class="cg" id="caps"></div>
 <div id="pv"><div class="hk"></div><div class="sb"></div></div>
@@ -61,7 +61,7 @@ details.adv{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}de
 <small style="display:block;margin-bottom:6px">Nu e nevoie să umbli aici. Aplicația decide singură.</small>
 <div class="chips"><label><input id="tk" type="checkbox" checked><span>Face tracking</span></label><label><input id="sm" type="checkbox" checked><span>Cadru larg automat</span></label><label><input id="fx" type="checkbox" checked><span>Efecte AI</span></label><label><input id="ct" type="checkbox" checked><span>Taie pauze</span></label></div>
 <label class="lbl">Cât de repede trece pe cadru larg</label><div class="seg" data-k="sens"><button data-v="low">Rar</button><button data-v="mid" class="on">Mediu</button><button data-v="high">Des</button></div>
-<label class="lbl">Mai mulți oameni în cadru</label><div class="seg" data-k="lay"><button data-v="auto" class="on">Cadru larg</button><button data-v="stack">Sus / jos</button><button data-v="crop">Doar crop</button></div>
+<label class="lbl">Mai mulți oameni în cadru</label><div class="seg" data-k="lay"><button data-v="auto" class="on">Automat</button><button data-v="wide">Larg</button><button data-v="stack">Sus/jos</button><button data-v="square">1:1</button><button data-v="crop">Crop</button></div>
 <label class="lbl">Fundal la cadrul larg</label><div class="seg" data-k="bl"><button data-v="blur" class="on">Cu blur</button><button data-v="negru">Fără blur</button></div>
 <small id="layh" style="display:block;margin-top:8px"></small>
 <label class="lbl">Design hook</label><div class="seg" data-k="hookd"><button data-v="cutie" class="on">Cutie roșie</button><button data-v="neon">Neon</button><button data-v="galben">Text mare</button></div>
@@ -94,7 +94,7 @@ async function get(p){const r=await api(`${R()}/contents/${p}`);return r.ok?deco
 const loadCfg=async()=>JSON.parse(await get('config.json')||'{}');
 function tab(n){['clip','stor','set'].forEach((x,i)=>{$('#'+x).hidden=x!=n;document.querySelectorAll('.dock button')[i].classList.toggle('on',x==n)});scrollTo(0,0);if(n=='stor')load();if(n=='set')check()}
 document.addEventListener('click',e=>{const b=e.target.closest('.seg button');if(!b)return;setSeg(b.parentElement.dataset.k,b.dataset.v)});
-function setSeg(k,v){O[k]=String(v);setTimeout(()=>window.pv&&pv());[...document.querySelector(`.seg[data-k=${k}]`).children].forEach(x=>x.classList.toggle('on',x.dataset.v==String(v)))}
+function setSeg(k,v){O[k]=String(v);setTimeout(()=>window.pv&&pv());const sg=document.querySelector(`.seg[data-k=${k}]`);if(!sg)return;[...sg.children].forEach(x=>x.classList.toggle('on',x.dataset.v==String(v)))}
 async function paste(){try{$('#u').value=(await navigator.clipboard.readText()).trim()}catch{toast('Lipește linkul manual')}}
 const STY=[['karaoke','CUVÂNT <u>ACTIV</u>','Karaoke'],['evid','<em>CUVÂNT</em> ACTIV','Evidențiat'],['word','<u>CUVÂNT</u>','Câte un cuvânt'],['clasic','TEXT ALB','Clasic'],['colorat','<u>COLORAT</u>','Colorat'],['neon','<u style="text-shadow:0 0 8px var(--c)">NEON</u>','Neon'],['cutie','<em style="background:#000;color:#fff">CUTIE</em>','Cutie'],['simplu','Simplu','Simplu'],['fara','—','Fără']];
 const COL=['#FFE600','#6EE76E','#EF4B3B','#5DB7F2','#EC4899','#F0922F','#FFFFFF'],FN=[['impl','Implicit','Montserrat'],['montserrat','Montserrat','Montserrat'],['poppins','Poppins','Poppins'],['anton','Anton','Anton'],['bebas','BEBAS','Bebas Neue'],['bangers','BANGERS','Bangers'],['archivo','Archivo','Archivo Black']];
@@ -105,11 +105,11 @@ function renderDots(){const c=O.color.toUpperCase();document.querySelector('#cap
 $('#dots').onclick=e=>{const d=e.target.closest('.dot[data-c]');if(d){O.color=d.dataset.c;renderDots();pv()}};
 $('#fch').onclick=e=>{const b=e.target.closest('button');if(b){O.font=b.dataset.v;[...$('#fch').children].forEach(x=>x.classList.toggle('on',x==b));pv()}};
 function sum(){const t=(id,v)=>{const e=$('#'+id);if(e)e.textContent=v},ch=i=>$(i).checked,nm=STY.find(x=>x[0]==O.cap),P={sus:'sus',mijloc:'mijloc',jos:'jos'},
- lay={auto:'cadru larg',stack:'sus/jos',crop:'doar crop'}[O.lay]||'',hd={cutie:'cutie',neon:'neon',galben:'text mare'}[O.hookd]||'';
+ lay={auto:'automat',wide:'cadru larg',stack:'sus/jos',square:'pătrat 1:1',crop:'doar crop'}[O.lay]||'',hd={cutie:'cutie',neon:'neon',galben:'text mare'}[O.hookd]||'';
  t('s1',`${{sus:'sus',mijloc:'mijloc',jos:'jos'}[O.pos]} · ${({mic:'mic',normal:'normal',mare:'mare'})[O.size]}`);
 
  t('s3',ch('#hk')?hd:'Oprit');t('s4',`${O.q}p${ch('#fx')?'':' · fără efecte'}${ch('#ct')?'':' · fără tăieri'}`);
- const h=$('#layh');if(h)h.textContent=O.lay=='crop'?'Mereu ecran plin, indiferent câți oameni sunt.':O.lay=='stack'?'2 oameni: unul sus, unul jos. 3+ oameni: cadru larg.':'Cadru larg: videoul întreg la mijloc, cu hook sus și subtitrări jos.'}
+ const h=$('#layh');if(h)h.textContent=O.lay=='crop'?'Mereu ecran plin, indiferent câți oameni sunt.':O.lay=='stack'?'2 oameni: unul sus, unul jos. 3+ oameni: cadru larg.':O.lay=='wide'?'Cadru larg: videoul întreg la mijloc, cu hook sus și subtitrări jos.':O.lay=='square'?'Pătrat 1:1: oamenii într-un pătrat clar, centrat, cu fundal blur.':'Automat: pe fiecare scenă alege singur între ecran plin pe cine vorbește, split sus/jos (dialog rapid) și pătrat 1:1 (oameni apropiați).'}
 document.addEventListener('change',e=>{if(e.target.matches('.acc input[type=checkbox]'))sum()});
 function pv(){sum();const s=O.cap,c=O.color,F=FN.find(f=>f[0]==O.font)||FN[0],sb=$('#pv .sb'),hk=$('#pv .hk'),W=['asta','e','secretul'],act=2;
  const up=O.lit=='maj'||(O.lit=='model'&&s!='simplu'&&s!='fara'),tx=w=>up?w.toUpperCase():w,fs=Math.round(({mic:9,normal:11,mare:14}[O.size])*(s=='word'?1.7:1)*({bebas:1.25,anton:1.1,bangers:1.12,archivo:.95}[O.font]||1));
@@ -129,8 +129,8 @@ async function go(){
  const url=$('#u').value.trim();if(!url)return toast('Lipește linkul YouTube');
  $('#gb').disabled=true;await check();if(!CFG.groq||!CFG.gemini){$('#gb').disabled=false;toast('Lipsesc cheile API. Adaugă-le în Setări.');return tab('set')}
  const ln=O.len.split('-').map(Number),f=i=>$(i).checked,id='j'+Date.now(),
-  job={url,rules:$('#ru').value,clips:+O.clips,min:ln[0],max:ln[1],subs:f('#sb'),track:f('#tk'),hook:f('#hk'),fx:f('#fx'),cuts:f('#ct'),q:O.q,cap:O.cap,color:O.color,font:O.font,pos:O.pos,size:O.size,lit:O.lit,wpl:O.wpl=='auto'?0:+O.wpl,hookd:O.hookd,hookstyle:O.hs,layout:O.lay,blur:O.bl!='negru',smart:f('#sm'),sens:O.sens};
- try{CFG.opts={rules:job.rules,clips:O.clips,len:O.len,q:O.q,cap:O.cap,color:O.color,font:O.font,pos:O.pos,size:O.size,lit:O.lit,wpl:O.wpl,hookd:O.hookd,hs:O.hs,lay:O.lay,bl:O.bl,sens:O.sens,sm:job.smart,subs:job.subs,track:job.track,hook:job.hook,fx:job.fx,cuts:job.cuts};
+  job={url,rules:$('#ru').value,clips:+O.clips,min:ln[0],max:ln[1],subs:f('#sb'),track:f('#tk'),hook:f('#hk'),fx:f('#fx'),cuts:f('#ct'),q:'1080',cap:O.cap,color:O.color,font:O.font,pos:O.pos,size:O.size,lit:O.lit,wpl:O.wpl=='auto'?0:+O.wpl,hookd:O.hookd,hookstyle:O.hs,layout:O.lay,blur:O.bl!='negru',smart:f('#sm'),sens:O.sens};
+ try{CFG.opts={rules:job.rules,clips:O.clips,len:O.len,q:'1080',cap:O.cap,color:O.color,font:O.font,pos:O.pos,size:O.size,lit:O.lit,wpl:O.wpl,hookd:O.hookd,hs:O.hs,lay:O.lay,bl:O.bl,sens:O.sens,sm:job.smart,subs:job.subs,track:job.track,hook:job.hook,fx:job.fx,cuts:job.cuts};
   await putf('config.json',JSON.stringify(CFG));await putf(`jobs/${id}.json`,JSON.stringify(job));
   const r=await api(`/repos/${S.o}/${S.p}/actions/workflows/clip.yml/dispatches`,{method:'POST',body:JSON.stringify({ref:'main',inputs:{job:id}})});
   if(!r.ok){let m='';try{m=(await r.json()).message||''}catch{}let hint=explain(r.status,'pornire');
