@@ -1,87 +1,89 @@
-<!doctype html><html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="KLIPRO"><title>KLIPRO</title>
-<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#f5f5f7"><meta name="apple-mobile-web-app-capable" content="yes">
-<style>:root{--r:#E11D2E;--r2:#ff5a63;--ink:#14141a;--mut:#6e6e78;--bg:#f5f5f7;--line:#ececf0}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html{-webkit-text-size-adjust:100%;touch-action:manipulation}body.lock{overflow:hidden}button,.vc,.cs,.dock{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea{font-size:16px}#md{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
-body{margin:0;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:200px}
-header{max-width:1000px;margin:auto;padding:calc(16px + env(safe-area-inset-top)) 20px 8px;display:flex;align-items:center;gap:12px}header img{width:42px;height:42px;border-radius:12px;box-shadow:0 6px 16px #e11d2e33}
-header b{font-size:23px;font-weight:800;letter-spacing:.4px}header b i{color:var(--r);font-style:normal}header small{margin-left:auto}
-main{max-width:1000px;margin:auto;padding:8px 16px}section{animation:in .3s ease}@keyframes in{from{opacity:0;transform:translateY(10px)}}
-.card{background:#fff;border-radius:22px;padding:18px;margin-bottom:14px;box-shadow:0 1px 2px #0000000d,0 14px 34px #0000000b}
-.grid{display:grid;gap:14px}@media(min-width:900px){.grid{grid-template-columns:1.15fr .85fr;align-items:start}}
-h3{margin:0 0 4px;font-size:13px;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.9px}.lbl{display:block;font-weight:600;font-size:14px;margin:16px 0 7px}
-input,textarea{width:100%;padding:14px 15px;border:1.5px solid var(--line);border-radius:14px;font:inherit;background:#fff;color:var(--ink);transition:.15s}
-input:focus,textarea:focus{outline:0;border-color:var(--r);box-shadow:0 0 0 4px #e11d2e18}textarea{resize:vertical}
-.row{display:flex;gap:10px}.row>*{flex:1}.url{position:relative}.url button{position:absolute;right:6px;top:6px;padding:9px 14px}.url input{padding-right:96px}
-button{border:0;border-radius:14px;padding:13px 16px;font:inherit;font-weight:700;background:#f0f0f3;color:var(--ink);transition:.15s;cursor:pointer}button:active{transform:scale(.97)}button:disabled{opacity:.55}
-.p{background:linear-gradient(135deg,var(--r),var(--r2));color:#fff;width:100%;padding:17px;font-size:17px;margin-top:18px;box-shadow:0 10px 24px #e11d2e40}.dark{background:var(--ink);color:#fff}
-.seg{display:flex;background:#f0f0f3;border-radius:14px;padding:4px;gap:4px}.seg button{flex:1;background:none;padding:11px 4px;color:var(--mut);font-size:15px}.seg button.on{background:#fff;color:var(--r);box-shadow:0 2px 8px #0000001a}
-.chips{display:flex;gap:8px;flex-wrap:wrap}.chips label{margin:0;flex:1 1 28%}.chips input{display:none}.chips span{display:block;text-align:center;padding:12px 4px;white-space:nowrap;border-radius:14px;background:#f0f0f3;font-size:14px;font-weight:600;color:var(--mut);transition:.15s;cursor:pointer}
-.chips input:checked+span{background:#e11d2e14;color:var(--r);box-shadow:inset 0 0 0 1.5px var(--r)}
-.hero{background:linear-gradient(135deg,#d9182a,#ff5a63);color:#fff}.hero h3{color:#ffffffb8}.pl{display:flex;gap:12px;align-items:baseline}.pl b{font-size:40px;line-height:1;font-weight:800}.pl span{opacity:.95}
-.bar{height:12px;background:#ffffff40;border-radius:9px;overflow:hidden;margin:14px 0 8px}.bar i{display:block;height:100%;width:0;border-radius:9px;background:#fff;transition:width .8s}.bar i.on{background:repeating-linear-gradient(45deg,#fff,#fff 10px,#ffd5d8 10px,#ffd5d8 20px);background-size:28px 28px;animation:mv 1s linear infinite}@keyframes mv{to{background-position:28px 0}}
-.hero small{color:#fff;opacity:.92}.hero a{color:#fff}.hero .p{background:#fff;color:var(--r);box-shadow:none;margin-top:14px}
-small,.m{color:var(--mut);font-size:13px}.warn{background:#fff4e5;color:#8a4b00;border-radius:16px;padding:14px;margin-bottom:14px;font-size:14px}
-.sec{padding:14px 0;border-top:1px solid var(--line)}.sec:first-child{border:0}.sh{display:flex;align-items:center;gap:8px;margin-bottom:8px}.tag{margin-left:auto;font-size:12px;font-weight:700;padding:4px 10px;border-radius:20px}.tag.ok{background:#e6f6ec;color:#14833b}.tag.no{background:#fde8ea;color:var(--r)}.tag.opt{background:#f0f0f3;color:var(--mut)}
-.pv{font-family:ui-monospace,Menlo,monospace;color:var(--mut);font-size:14px;background:#f6f6f8;padding:11px 13px;border-radius:12px;margin-bottom:8px}.lnk{background:none;color:var(--r);padding:6px 0}
-#sst{margin-top:12px;font-weight:600}#prog{order:-1}@media(min-width:900px){#prog{order:0}}#hs{color:#14833b;font-weight:700;font-size:13px}.card button.dark{white-space:nowrap}
-.vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px}.vc{background:#fff;border-radius:20px;overflow:hidden;box-shadow:0 1px 2px #0000000d,0 12px 28px #0000000b;cursor:pointer;transition:.2s}.vc:active{transform:scale(.98)}
-.ph{aspect-ratio:9/16;background:linear-gradient(135deg,#eee,#f8f8fa);position:relative}.ph img{width:100%;height:100%;object-fit:cover;display:block}.ph:after{content:"";position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:#000a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='white' d='M9 6.5v11l9-5.5z'/%3E%3C/svg%3E") center/26px no-repeat}
-.vb{padding:12px}.vb b{display:block;font-size:14px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.vb small{display:block;margin-top:6px}
-#md{position:fixed;inset:0;background:#000d;z-index:50;display:none;align-items:center;justify-content:center;padding:16px;overflow:auto}#md.s{display:flex}
-.mb{background:#fff;border-radius:24px;max-width:420px;width:100%;overflow:hidden;animation:in .25s}.mb video{width:100%;max-height:58vh;max-height:58dvh;background:#000;display:block}.mi{padding:16px}.mi h2{margin:0 0 8px;font-size:19px;line-height:1.25}.desc{background:#f6f6f8;border-radius:12px;padding:12px;font-size:14px;margin:10px 0;white-space:pre-wrap}
-.cg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.cx{border-radius:16px;background:#f0f0f3;padding:14px 4px 10px;text-align:center;cursor:pointer;box-shadow:0 0 0 3px transparent;transition:.15s;min-height:78px}.cx b{display:block;font-size:15px;font-weight:800;color:#14141a;letter-spacing:.2px;line-height:1.2;min-height:20px}.cx span{display:block;font-size:12px;font-weight:700;color:var(--mut);margin-top:6px}.cx.on{box-shadow:0 0 0 3px var(--r)}.cx.on span{color:var(--r)}.cx b u{text-decoration:none;color:var(--c)}.cx b em{background:var(--c);font-style:normal;padding:1px 4px;border-radius:5px}
-.dots{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.dot{width:38px;height:38px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #dcdce2;cursor:pointer}.dot.on{box-shadow:0 0 0 3px var(--r)}.dot.pl{position:relative;background:#fff;color:var(--mut);font-size:22px;display:flex;align-items:center;justify-content:center;font-weight:700}.dot.pl input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
-.fch{display:flex;flex-wrap:wrap;gap:8px}.fch button{background:#f0f0f3;color:var(--ink);padding:10px 14px;font-size:16px;border-radius:12px;box-shadow:0 0 0 3px transparent}.fch button.on{background:#fff;box-shadow:0 0 0 3px var(--r)}
-#pv{position:relative;margin:14px auto 0;width:150px;aspect-ratio:9/16;border-radius:18px;background:linear-gradient(#3a3f55,#23263a);overflow:hidden}#pv .hk{position:absolute;top:14%;left:0;right:0;text-align:center;font-size:9px;font-weight:800;line-height:1.2}#pv .hk i{font-style:normal;display:inline-block;background:var(--r);color:#fff;padding:3px 5px}#pv .sb{position:absolute;left:6px;right:6px;text-align:center;font-weight:800;line-height:1.1}
-.caps{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}@media(min-width:900px){.caps{grid-template-columns:repeat(3,1fr)}}.cs{border-radius:16px;overflow:hidden;background:#f0f0f3;cursor:pointer;box-shadow:0 0 0 3px transparent;transition:.15s;text-align:center}.cs video{width:100%;aspect-ratio:760/300;object-fit:cover;display:block;background:#222}.cs span{display:block;padding:8px 4px;font-size:13px;font-weight:700;color:var(--mut)}.cs.on{box-shadow:0 0 0 3px var(--r)}.cs.on span{color:var(--r)}
-details.adv{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}details.adv summary{font-weight:700;cursor:pointer;color:var(--mut)}#qrbox img{width:100%;max-width:300px;display:block;margin:12px auto;image-rendering:pixelated;border-radius:12px;border:8px solid #fff;box-shadow:0 4px 20px #0001}
-.dock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));display:flex;gap:4px;background:#ffffffe6;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-radius:28px;padding:6px;box-shadow:0 12px 40px #00000026;z-index:20}
-.dock button{display:flex;flex-direction:column;align-items:center;gap:3px;background:none;padding:9px 24px;border-radius:22px;font-size:12px;color:var(--mut)}.dock button.on{background:#e11d2e14;color:var(--r)}.dock svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#toast{position:fixed;left:50%;bottom:120px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:13px 18px;border-radius:16px;opacity:0;transition:.25s;pointer-events:none;z-index:60;max-width:92%;text-align:center;font-size:15px}#toast.s{opacity:1;transform:translateX(-50%)}.acc{border-top:1px solid var(--line);margin-top:8px}.acc summary{list-style:none;display:flex;align-items:center;gap:10px;padding:16px 2px;cursor:pointer;font-weight:700;font-size:16px;-webkit-user-select:none;user-select:none}.acc summary::-webkit-details-marker{display:none}.acc summary em{margin-left:auto;font-style:normal;font-weight:600;font-size:13px;color:var(--r);text-align:right;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.acc summary:after{content:"";flex:none;width:8px;height:8px;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(45deg);transition:.2s;margin:-4px 4px 0 2px}.acc[open] summary:after{transform:rotate(225deg);margin-top:4px}.ab{padding-bottom:14px}.ab>.lbl:first-child{margin-top:4px}
-.gbar{position:fixed;left:0;right:0;bottom:calc(86px + env(safe-area-inset-bottom));padding:0 16px;z-index:19;pointer-events:none}.gbar .p{pointer-events:auto;display:block;max-width:560px;margin:0 auto;padding:15px;box-shadow:0 10px 30px #e11d2e59}
+<!doctype html><html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="mobile-web-app-capable" content="yes"><title>KLIPRO</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#09090b"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>:root{--r:#E11D2E;--r2:#ff4d5a;--ink:#f5f5f7;--mut:#9a9aa6;--bg:#09090b;--card:#151519;--card2:#1e1e24;--line:#2a2a32}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html{-webkit-text-size-adjust:100%;touch-action:manipulation}
+body{margin:0;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:110px}
+body.lock{overflow:hidden}
+header{max-width:900px;margin:auto;padding:calc(14px + env(safe-area-inset-top)) 18px 6px;display:flex;align-items:center;gap:12px}header img{width:38px;height:38px;border-radius:11px}
+header b{font-size:22px;font-weight:800;letter-spacing:.5px}header b i{color:var(--r);font-style:normal}header small{margin-left:auto}
+main{max-width:900px;margin:auto;padding:8px 14px}section{animation:in .25s ease}@keyframes in{from{opacity:0;transform:translateY(8px)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;margin-bottom:12px}
+h3{margin:0 0 6px;font-size:12px;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.9px}.lbl{display:block;font-weight:600;font-size:14px;margin:14px 0 7px}
+input,textarea{width:100%;padding:13px 14px;border:1.5px solid var(--line);border-radius:13px;font:16px inherit;background:var(--card2);color:var(--ink)}
+input:focus,textarea:focus{outline:0;border-color:var(--r)}textarea{resize:vertical}input[type=range]{padding:0;border:0;background:none;accent-color:var(--r);height:30px}
+.row{display:flex;gap:10px}.row>*{flex:1}.url{position:relative}.url button{position:absolute;right:6px;top:6px;padding:8px 13px}.url input{padding-right:92px}
+button{border:0;border-radius:13px;padding:12px 15px;font:inherit;font-weight:700;background:var(--card2);color:var(--ink);cursor:pointer;transition:.12s}button:active{transform:scale(.97)}button:disabled{opacity:.45}
+.p{background:var(--r);color:#fff;width:100%;padding:16px;font-size:17px;margin-top:16px}.ghost{background:none;border:1.5px solid var(--line)}.lnk{background:none;color:var(--r2);padding:6px 0}
+.seg{display:flex;background:var(--card2);border-radius:13px;padding:4px;gap:4px}.seg button{flex:1;background:none;padding:10px 4px;color:var(--mut);font-size:15px}.seg button.on{background:var(--r);color:#fff}
+small,.m{color:var(--mut);font-size:13px}.warn{background:#3a2a05;color:#ffcf70;border-radius:14px;padding:13px;margin-bottom:12px;font-size:14px}.warn a{color:inherit;font-weight:700}
+.hero{background:linear-gradient(135deg,#7a0f19,#E11D2E);border:0;color:#fff}.hero h3{color:#ffffffb8}.hero small{color:#fff;opacity:.9}.hero b{font-size:30px}
+.bar{height:9px;background:#ffffff33;border-radius:9px;overflow:hidden;margin:10px 0 6px}.bar i{display:block;height:100%;width:0;border-radius:9px;background:#fff;transition:width .8s}
+.job{padding:12px 0;border-top:1px solid #ffffff22}.job:first-of-type{border:0;padding-top:0}.job .top{display:flex;gap:8px;align-items:baseline}.job .top span{margin-left:auto;font-size:13px;opacity:.9}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}.chips button{flex:none;font-size:14px;padding:9px 13px;background:var(--card);border:1px solid var(--line);color:var(--mut)}.chips button.on{background:#e11d2e22;border-color:var(--r);color:#fff}
+.ic{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:10px}
+.sc{flex:none;width:46px;height:46px;border-radius:14px;background:#e11d2e22;color:var(--r2);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px}
+.ic .it{flex:1;min-width:0}.ic b{display:block;font-size:16px;line-height:1.3}.ic .hk{color:#fff;font-size:14px;margin-top:4px;font-weight:600}.ic p{margin:6px 0 0;color:var(--mut);font-size:13px;line-height:1.4}
+.ic .go{flex:none;align-self:center;padding:11px 14px;background:var(--r);color:#fff;font-size:14px}.ic .go.sec{background:var(--card2);color:var(--ink)}.ic .go.ok{background:#14532d}
+.tg{display:inline-block;font-size:11px;font-weight:800;padding:3px 8px;border-radius:8px;background:var(--card2);color:var(--mut);margin-right:5px;margin-top:6px}.tg.r{background:#e11d2e22;color:var(--r2)}.tg.g{background:#14532d;color:#86efac}
+.vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}.vc{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;cursor:pointer}
+.ph{aspect-ratio:9/16;background:var(--card2);position:relative}.ph img{width:100%;height:100%;object-fit:cover;display:block}.vb{padding:11px}.vb b{display:block;font-size:14px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.vb small{display:block;margin-top:5px}
+#md{position:fixed;inset:0;background:#000d;z-index:60;display:none;align-items:center;justify-content:center;padding:14px;overflow:auto}#md.s{display:flex}
+.mb{background:var(--card);border:1px solid var(--line);border-radius:22px;max-width:420px;width:100%;overflow:hidden}.mb video{width:100%;max-height:58vh;max-height:58dvh;background:#000;display:block}.mi{padding:14px}.mi h2{margin:0 0 4px;font-size:18px}.desc{background:var(--card2);border-radius:12px;padding:11px;font-size:14px;margin:10px 0;white-space:pre-wrap}
+.sec2{padding:13px 0;border-top:1px solid var(--line)}.sec2:first-child{border:0}.sh{display:flex;align-items:center;gap:8px;margin-bottom:8px}.tag{margin-left:auto;font-size:12px;font-weight:700;padding:3px 9px;border-radius:9px}.tag.ok{background:#14532d;color:#86efac}.tag.no{background:#e11d2e33;color:#ff8a93}.tag.opt{background:var(--card2);color:var(--mut)}
+.pv{font-family:ui-monospace,Menlo,monospace;color:var(--mut);font-size:14px;background:var(--card2);padding:10px 12px;border-radius:12px;margin-bottom:6px}details.adv{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}details.adv summary{font-weight:700;cursor:pointer;color:var(--mut)}#qrbox img{width:100%;max-width:300px;display:block;margin:12px auto 0;border-radius:12px;background:#fff}
+.dock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));display:flex;gap:4px;background:#151519ee;border:1px solid var(--line);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-radius:26px;padding:6px;z-index:30}
+.dock button{display:flex;flex-direction:column;align-items:center;gap:3px;background:none;padding:8px 22px;border-radius:20px;font-size:12px;color:var(--mut)}.dock button.on{background:#e11d2e26;color:var(--r2)}.dock svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#toast{position:fixed;left:50%;bottom:104px;transform:translateX(-50%) translateY(20px);background:#fff;color:#000;padding:12px 17px;border-radius:15px;opacity:0;transition:.25s;pointer-events:none;z-index:90;max-width:92vw;font-weight:600;font-size:14px}#toast.s{opacity:1;transform:translateX(-50%)}
+/* ---------- EDITOR ---------- */
+#ed{position:fixed;inset:0;z-index:50;background:#000;display:none;flex-direction:column;padding-top:env(safe-area-inset-top);user-select:none;-webkit-user-select:none}#ed.s{display:flex}
+.etop{display:flex;align-items:center;gap:8px;padding:8px 10px}.etop b{flex:1;min-width:0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;color:var(--mut)}.etop button{padding:10px 14px;font-size:14px}.etop .pub{background:var(--r);color:#fff}
+.sw{flex:1 1 0;min-height:0;display:flex;justify-content:center;align-items:center;padding:0 10px}.stage{position:relative;height:100%;max-width:100%;aspect-ratio:9/16;background:#000;border-radius:14px;overflow:hidden;box-shadow:0 0 0 1px #2a2a32}
+.stage canvas{width:100%;height:100%;display:block}#vid{position:absolute;width:2px;height:2px;opacity:.01;pointer-events:none}
+.stage .hkt{position:absolute;left:6%;right:6%;top:15.6%;text-align:center;font-weight:800;line-height:1.15;pointer-events:none}.stage .sbt{position:absolute;left:5%;right:5%;text-align:center;pointer-events:none;font-weight:800;line-height:1.2}
+.stage .pb{position:absolute;left:0;bottom:0;height:.42%;background:#E11D2E;width:0}
+.tr{display:flex;align-items:center;gap:10px;padding:8px 14px 2px}.tr button{width:44px;height:44px;padding:0;border-radius:50%;background:var(--r);color:#fff;font-size:18px}.tr input{flex:1}.tr span{font-size:13px;color:var(--mut);min-width:78px;text-align:right;font-variant-numeric:tabular-nums}
+.tabs{display:flex;gap:4px;overflow-x:auto;padding:6px 10px;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}.tabs button{flex:none;background:none;color:var(--mut);padding:9px 14px;font-size:14px;border-radius:12px}.tabs button.on{background:#e11d2e26;color:#fff}
+#pn{height:33vh;height:33dvh;overflow-y:auto;padding:6px 14px calc(14px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line)}
+.tp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.tc{background:var(--card2);border-radius:14px;padding:12px 4px;text-align:center;border:2px solid transparent;cursor:pointer}.tc.on{border-color:var(--r)}.tc b{display:block;font-size:20px;line-height:1.1;margin-bottom:6px}.tc span{font-size:12px;color:var(--mut)}
+.dots{display:flex;gap:10px;flex-wrap:wrap}.dot{width:34px;height:34px;border-radius:50%;border:3px solid #000;box-shadow:0 0 0 2px #3a3a44;cursor:pointer}.dot.on{box-shadow:0 0 0 3px #fff}
+.fch{display:flex;flex-wrap:wrap;gap:7px}.fch button{padding:9px 12px;font-size:15px;border-radius:11px;box-shadow:0 0 0 2px transparent}.fch button.on{box-shadow:0 0 0 2px var(--r);background:#e11d2e22}
+.cg{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.cx{border-radius:13px;background:var(--card2);padding:11px 3px 8px;text-align:center;cursor:pointer;border:2px solid transparent;font-size:12px;color:var(--mut)}.cx.on{border-color:var(--r);color:#fff}.cx b{display:block;color:#fff;font-size:13px;margin-bottom:4px}
+.sbar{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}.sbar::-webkit-scrollbar{display:none}.sn{flex:none;min-width:84px;border-radius:12px;padding:8px 10px;background:var(--card2);border:2px solid transparent;font-size:12px;color:var(--mut);cursor:pointer}.sn.on{border-color:var(--r);color:#fff}.sn b{display:block;color:#fff;font-size:13px}
+.hks button{display:block;width:100%;text-align:left;margin-bottom:7px;font-weight:600;background:var(--card2);border:2px solid transparent}.hks button.on{border-color:var(--r)}
+.br{margin-bottom:12px}.br .cs{display:flex;gap:8px;overflow-x:auto;padding:6px 0}.br img{width:86px;height:128px;object-fit:cover;border-radius:11px;border:2px solid transparent;flex:none;background:var(--card2)}.br img.on{border-color:var(--r)}
+.chk{display:flex;align-items:center;gap:10px;margin:12px 0;font-weight:600}.chk input{width:22px;height:22px;accent-color:var(--r);padding:0}
+#el{position:absolute;inset:0;background:#000e;z-index:5;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;text-align:center;padding:30px}#el.s{display:flex}
 </style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Bangers&family=Bebas+Neue&family=Montserrat:wght@800&family=Poppins:wght@700&display=swap"></head><body>
 <header><img src="icon-192.png" alt=""><b>KLIP<i>RO</i></b><small id="hs"></small></header><main>
-<section id="clip"><div id="warn" class="warn" hidden>Mai lipsesc cheile API. <a href="#" onclick="tab('set');return false" style="color:inherit;font-weight:700">Deschide Setări</a></div>
-<div class="grid"><div class="card"><h3>Video</h3><div class="url"><input id="u" type="url" placeholder="Lipește linkul YouTube"><button onclick="paste()">Lipește</button></div>
-<label class="lbl">Regulile campaniei</label><textarea id="ru" rows="4" placeholder="Ex: fără înjurături, fără branduri, fără politică"></textarea>
-<label class="lbl">Câte clipuri</label><div class="seg" data-k="clips"><button data-v="3">3</button><button data-v="5" class="on">5</button><button data-v="8">8</button><button data-v="10">10</button></div>
-<label class="lbl">Durata unui clip</label><div class="seg" data-k="len"><button data-v="20-40">20-40</button><button data-v="30-55">30-55</button><button data-v="40-60" class="on">40-60</button><button data-v="60-90">60-90</button></div>
-<label class="lbl">Calitate</label><small style="display:block">Mereu 1080×1920 (HD). Sursa se ia până la 1440p ca imaginea să fie clară.</small>
-<div class="chips" style="margin-top:18px"><label><input id="sb" type="checkbox" checked><span>Subtitrări</span></label><label><input id="hk" type="checkbox" checked><span>Text hook</span></label></div>
-<label class="lbl">Stil subtitrări</label><div class="cg" id="caps"></div>
-<div id="pv"><div class="hk"></div><div class="sb"></div></div>
-<small style="display:block;margin-top:14px">Restul (tracking, cadru larg, blur, tăieturi, efecte) se face automat.</small>
-<details class="acc" id="a1"><summary><span>Personalizează subtitrările</span><em id="s1"></em></summary><div class="ab">
-<label class="lbl">Culoare</label><div class="dots" id="dots"></div>
-<label class="lbl">Font</label><div class="fch" id="fch"></div>
-<label class="lbl">Poziție</label><div class="seg" data-k="pos"><button data-v="sus">Sus</button><button data-v="mijloc">Mijloc</button><button data-v="jos" class="on">Jos</button></div>
-<label class="lbl">Mărime</label><div class="seg" data-k="size"><button data-v="mic">Mic</button><button data-v="normal" class="on">Normal</button><button data-v="mare">Mare</button></div>
-<label class="lbl">Litere</label><div class="seg" data-k="lit"><button data-v="model" class="on">Ca în model</button><button data-v="maj">MAJUSCULE</button><button data-v="norm">Normale</button></div>
-<label class="lbl">Cuvinte pe rând</label><div class="seg" data-k="wpl"><button data-v="auto" class="on">Auto</button><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div></div></details>
-<details class="acc" id="a2"><summary><span>Avansat</span><em id="s2">Automat</em></summary><div class="ab">
-<small style="display:block;margin-bottom:6px">Nu e nevoie să umbli aici. Aplicația decide singură.</small>
-<div class="chips"><label><input id="tk" type="checkbox" checked><span>Face tracking</span></label><label><input id="fx" type="checkbox" checked><span>Efecte AI</span></label><label><input id="ct" type="checkbox" checked><span>Taie pauze</span></label></div>
-<label class="lbl">Fundal la cadrul larg</label><div class="seg" data-k="bl"><button data-v="blur" class="on">Cu blur</button><button data-v="negru">Fără blur</button></div>
-<small id="layh" style="display:block;margin-top:8px">Cadrul (ecran plin pe om, cadru larg sau split sus/jos) îl alege aplicația singură, pe fiecare scenă.</small>
-<label class="lbl">Design hook</label><div class="seg" data-k="hookd"><button data-v="cutie" class="on">Cutie roșie</button><button data-v="neon">Neon</button><button data-v="galben">Text mare</button></div>
-<label class="lbl">Ton hook</label><div class="seg" data-k="hs"><button data-v="auto" class="on">Auto</button><button data-v="intrebare">Întrebare</button><button data-v="soc">Șoc</button><button data-v="citat">Citat</button></div></div></details></div>
-<div class="card hero" id="prog" hidden><h3>Progres real</h3><div class="pl"><b id="pp">0%</b><span id="pt">Pornesc…</span></div><div class="bar"><i id="bi" class="on"></i></div><small id="pe"></small><button class="p" id="pb" hidden onclick="tab('stor')">Vezi clipurile</button></div></div><div class="gbar"><button class="p" id="gb" onclick="go()">Generează clipuri</button></div></section>
-<section id="stor" hidden><div class="card" style="display:flex;align-items:center;gap:12px"><div><h3>Stocare</h3><small>Clipurile se șterg automat după 2 zile.</small></div><button class="dark" style="margin-left:auto" onclick="clr()">Șterge tot</button></div><div class="card" id="imp" hidden><b>Ai clipuri din versiunea veche.</b><br><small>Importă-le ca să le poți vedea și descărca (timerul de 2 zile pornește din nou).</small><button class="p" onclick="importOld()">Importă clipurile vechi</button></div><div id="list" class="vgrid"></div></section>
-<section id="set" hidden><div class="card"><h3>Conectare GitHub</h3><label class="lbl">Utilizator</label><input id="s_o" autocapitalize="off"><label class="lbl">Token</label><input id="s_t" type="password"><div class="row"><div><label class="lbl">Repo public</label><input id="s_p" placeholder="klipro"></div><div><label class="lbl">Repo privat</label><input id="s_v" placeholder="klipro-storage"></div></div>
-</div>
-<div class="card"><h3>Telefon</h3><small>Deschide aplicația pe laptop, apasă butonul și scanează codul cu camera telefonului. Se conectează singur, fără copiat/lipit.</small><button style="width:100%;margin-top:12px" onclick="qr()">Arată codul QR</button><div id="qrbox"></div></div>
-<div class="card"><h3>Chei API</h3><small>Se salvează în repo-ul privat. Schimbi doar ce alegi, apoi apeși Salvează. Cheia NVIDIA (gratuită, build.nvidia.com) e opțională: face judecata momentelor și hook-urile mai repede și scutește cota Gemini.</small><div id="secs"></div>
-<details class="adv"><summary>Avansat: cookies YouTube (rezervă)</summary><small>Nu sunt necesare. Se folosesc doar dacă YouTube blochează descărcarea. <b id="ckst"></b></small><textarea id="f_cookies" rows="3" placeholder="Lipește conținutul cookies.txt (opțional)" style="margin-top:10px"></textarea></details></div>
+<section id="ideas"><div id="warn" class="warn" hidden>Mai lipsesc cheile API. <a href="#" onclick="tab('set');return false">Deschide Setări</a></div>
+<div class="card hero" id="act" hidden><h3>Activitate</h3><div id="jobs"></div></div>
+<div class="card"><h3>Video nou</h3><div class="url"><input id="u" type="url" placeholder="Lipește linkul YouTube"><button onclick="paste()">Lipește</button></div>
+<label class="lbl">Regulile campaniei (opțional)</label><textarea id="ru" rows="2" placeholder="Ex: fără înjurături, fără branduri, fără politică"></textarea>
+<div class="row"><div><label class="lbl">Câte idei</label><div class="seg" data-k="n"><button data-v="6">6</button><button data-v="10" class="on">10</button><button data-v="15">15</button></div></div>
+<div><label class="lbl">Durată</label><div class="seg" data-k="len"><button data-v="20-40">20-40</button><button data-v="30-60" class="on">30-60</button><button data-v="45-90">45-90</button></div></div></div>
+<button class="p" id="gb" onclick="findIdeas()">Găsește cele mai bune momente</button><small style="display:block;margin-top:10px">AI-ul doar alege momentele (1-2 cereri AI pe tot video-ul). Descarci și editezi doar ce îți place.</small></div>
+<div id="anl"></div><div id="idl"></div></section>
+<section id="stor" hidden><div class="card"><h3>Clipuri gata</h3><small>Se șterg automat după 48 de ore.</small><div class="row" style="margin-top:12px"><button class="ghost" onclick="clr('all')">Șterge clipurile</button><button class="ghost" onclick="clr('work')">Șterge ideile și sursele</button></div></div><div id="list" class="vgrid"></div></section>
+<section id="set" hidden><div class="card"><h3>Conectare GitHub</h3><label class="lbl">Utilizator</label><input id="s_o" autocapitalize="off"><label class="lbl">Token</label><input id="s_t" type="password"><div class="row"><div><label class="lbl">Repo public</label><input id="s_p" placeholder="klipro"></div><div><label class="lbl">Repo privat</label><input id="s_v" placeholder="klipro-storage"></div></div></div>
+<div class="card"><h3>Telefon</h3><small>Deschide aplicația pe laptop, apasă butonul și scanează codul cu camera telefonului. Se conectează singur.</small><button style="width:100%;margin-top:12px" onclick="qr()">Arată codul QR</button><div id="qrbox"></div></div>
+<div class="card"><h3>Chei API</h3><small>Se salvează în repo-ul privat. Groq = transcriere. Gemini sau NVIDIA = alegerea momentelor (NVIDIA folosește Qwen 3.5, gratuit). Pexels = imagini B-roll (gratuit, opțional).</small><div id="secs"></div>
+<details class="adv"><summary>Avansat: cookies YouTube (rezervă)</summary><small>Nu sunt necesare. Doar dacă YouTube blochează descărcarea. <b id="ckst"></b></small><textarea id="f_cookies" rows="3" placeholder="Lipește conținutul cookies.txt (opțional)" style="margin-top:10px"></textarea></details></div>
 <div class="card"><button class="p" style="margin-top:0" id="sv" onclick="saveAll()">Salvează</button><div id="sst"></div><div id="chk" class="m" style="margin-top:10px"></div></div></section></main>
-<div id="md" onclick="if(event.target==this)closeM()"><div class="mb"><video id="mv" controls playsinline></video><div class="mi"><h2 id="mt"></h2><small id="mr"></small><small id="mst" style="display:block;margin-top:6px"></small><div class="desc" id="mdsc"></div><div id="malt"></div><div class="row"><button id="msv" class="p" style="margin:0">Salvează</button><button id="mcp">Copiază text</button></div><div class="row" style="margin-top:6px"><a id="mgh" target="_blank" class="lnk" style="padding:10px 0;font-weight:700;text-decoration:none">Deschide în GitHub</a><button class="lnk" onclick="closeM()" style="text-align:right">Închide</button></div></div></div></div>
+<div id="md" onclick="if(event.target==this)closeM()"><div class="mb"><video id="mv" controls playsinline></video><div class="mi"><h2 id="mt"></h2><small id="mr"></small><small id="mst" style="display:block;margin-top:6px"></small><div class="desc" id="mdsc"></div><div class="row"><button id="msv" class="p" style="margin:0">Salvează</button><button id="mcp">Copiază text</button></div><div class="row" style="margin-top:6px"><a id="mgh" target="_blank" class="lnk" style="padding:10px 0;font-weight:700;text-decoration:none">Deschide în GitHub</a><button class="lnk" onclick="closeM()" style="text-align:right">Închide</button></div></div></div></div>
+<div id="ed"><div class="etop"><button onclick="saveBack()">← Salvează</button><b id="et"></b><button class="pub" onclick="publish()">Publică</button></div>
+<div class="sw"><div class="stage" id="stg"><canvas id="cv" width="360" height="640"></canvas><video id="vid" playsinline preload="auto"></video><div class="hkt" id="hkt"></div><div class="sbt" id="sbt"></div><div class="pb" id="pbr"></div><div id="el"><b id="elt">Se încarcă…</b><small id="els"></small><button onclick="closeEd()">Înapoi</button></div></div></div>
+<div class="tr"><button id="pp" onclick="playPause()">▶</button><input id="sk" type="range" min="0" max="1" step="0.02" value="0"><span id="tt">0:00 / 0:00</span></div>
+<div class="tabs" id="tabs"></div><div id="pn"></div></div>
 <div id="toast"></div>
-<nav class="dock"><button class="on" onclick="tab('clip')"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M10 9l5 3-5 3z"/></svg>Clip</button><button onclick="tab('stor')"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>Stocare</button><button onclick="tab('set')"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Setări</button></nav>
+<nav class="dock"><button class="on" onclick="tab('ideas')"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>Idei</button><button onclick="tab('stor')"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M10 9l5 3-5 3z"/></svg>Clipuri</button><button onclick="tab('set')"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Setări</button></nav>
 <script>
-const $=s=>document.querySelector(s),L=localStorage;let S=JSON.parse(L.k||'{}'),CFG={},T,O={clips:'5',len:'40-60',q:'1080',cap:'simplu',hs:'auto',lay:'auto',bl:'blur',sens:'mid'},HAS={},PRE={},ED=new Set();
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],L=localStorage;
+let S=JSON.parse(L.k||'{}'),CFG={},HAS={},PRE={},ED=new Set(),O={n:'10',len:'30-60'},JOBS=JSON.parse(L.jobs||'[]').filter(j=>Date.now()-j.t0<6*36e5),IX={runs:[],work:[]},AN=null,E=null;
 const api=(p,o={})=>fetch('https://api.github.com'+p,{...o,headers:{Authorization:'Bearer '+S.t,Accept:'application/vnd.github+json',...o.headers}});
 const R=()=>`/repos/${S.o}/${S.v}`,esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const b64=s=>btoa(unescape(encodeURIComponent(s))),fmt=ms=>{ms=Math.floor(ms/1000);return Math.floor(ms/60)+':'+String(ms%60).padStart(2,'0')},sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const b64=s=>btoa(unescape(encodeURIComponent(s))),fmt=ms=>{ms=Math.floor(ms/1000);return Math.floor(ms/60)+':'+String(ms%60).padStart(2,'0')},sleep=ms=>new Promise(r=>setTimeout(r,ms)),fs2=t=>{t=Math.max(0,t);return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')};
 function toast(t,ms=3200){const e=$('#toast');e.textContent=t;e.className='s';clearTimeout(e.t);e.t=setTimeout(()=>e.className='',ms)}
-function explain(s,p){return s==401?'Token greșit sau expirat. Fă unul nou.':s==403?'Tokenul nu are voie să scrie. Pune Contents: Read and write.':s==404?'Repo-ul privat nu există sau tokenul nu are acces la el. Verifică numele.':`Eroare GitHub ${s}${p?' la '+p:''}.`}
+function explain(s,p){return s==401?'Token greșit sau expirat. Fă unul nou.':s==403?'Tokenul nu are voie să scrie. Pune Contents: Read and write.':s==404?'Repo-ul privat nu există sau tokenul nu are acces la el.':`Eroare GitHub ${s}${p?' la '+p:''}.`}
 let Q=Promise.resolve();const queue=f=>{const r=Q.then(f);Q=r.catch(()=>{});return r};
 function putf(p,t){return queue(async()=>{const u=`${R()}/contents/${p}`;let last;
  for(let i=0;i<5;i++){const g=await api(u),sha=g.ok?(await g.json()).sha:undefined;
@@ -90,64 +92,39 @@ function putf(p,t){return queue(async()=>{const u=`${R()}/contents/${p}`;let las
  throw new Error(explain(last.status,p))})}
 async function get(p){const r=await api(`${R()}/contents/${p}`);return r.ok?decodeURIComponent(escape(atob((await r.json()).content.replace(/\n/g,'')))):null}
 const loadCfg=async()=>JSON.parse(await get('config.json')||'{}');
-function tab(n){['clip','stor','set'].forEach((x,i)=>{$('#'+x).hidden=x!=n;document.querySelectorAll('.dock button')[i].classList.toggle('on',x==n)});scrollTo(0,0);if(n=='stor')load();if(n=='set')check()}
-document.addEventListener('click',e=>{const b=e.target.closest('.seg button');if(!b)return;setSeg(b.parentElement.dataset.k,b.dataset.v)});
-function setSeg(k,v){O[k]=String(v);setTimeout(()=>window.pv&&pv());const sg=document.querySelector(`.seg[data-k=${k}]`);if(!sg)return;[...sg.children].forEach(x=>x.classList.toggle('on',x.dataset.v==String(v)))}
+function tab(n){['ideas','stor','set'].forEach((x,i)=>{$('#'+x).hidden=x!=n;$$('.dock button')[i].classList.toggle('on',x==n)});scrollTo(0,0);if(n=='stor')load();if(n=='set')check()}
+document.addEventListener('click',e=>{const b=e.target.closest('#ideas .seg button');if(!b)return;const k=b.parentElement.dataset.k;O[k]=b.dataset.v;[...b.parentElement.children].forEach(x=>x.classList.toggle('on',x==b))});
+function setSeg(k,v){O[k]=String(v);const sg=$(`#ideas .seg[data-k=${k}]`);if(sg)[...sg.children].forEach(x=>x.classList.toggle('on',x.dataset.v==String(v)))}
 async function paste(){try{$('#u').value=(await navigator.clipboard.readText()).trim()}catch{toast('Lipește linkul manual')}}
-const STY=[['karaoke','CUVÂNT <u>ACTIV</u>','Karaoke'],['evid','<em>CUVÂNT</em> ACTIV','Evidențiat'],['word','<u>CUVÂNT</u>','Câte un cuvânt'],['clasic','TEXT ALB','Clasic'],['colorat','<u>COLORAT</u>','Colorat'],['neon','<u style="text-shadow:0 0 8px var(--c)">NEON</u>','Neon'],['cutie','<em style="background:#000;color:#fff">CUTIE</em>','Cutie'],['simplu','Simplu','Simplu'],['fara','—','Fără']];
-const COL=['#FFE600','#6EE76E','#EF4B3B','#5DB7F2','#EC4899','#F0922F','#FFFFFF'],FN=[['impl','Implicit','Montserrat'],['montserrat','Montserrat','Montserrat'],['poppins','Poppins','Poppins'],['anton','Anton','Anton'],['bebas','BEBAS','Bebas Neue'],['bangers','BANGERS','Bangers'],['archivo','Archivo','Archivo Black']];
-O.color='#FFE600';O.font='impl';O.pos='jos';O.size='normal';O.lit='model';O.wpl='auto';O.hookd='cutie';
-$('#caps').innerHTML=STY.map(s=>`<div class="cx" data-v="${s[0]}"><b>${s[1]}</b><span>${s[2]}</span></div>`).join('');
-$('#fch').innerHTML=FN.map(f=>`<button data-v="${f[0]}" style="font-family:'${f[2]}',sans-serif;font-weight:${f[0]=='montserrat'||f[0]=='impl'?800:f[0]=='poppins'?700:400}">${f[1]}</button>`).join('');
-function renderDots(){const c=O.color.toUpperCase();document.querySelector('#caps').style.setProperty('--c',c);const own=!COL.includes(c),_=0;/**/$('#dots').innerHTML=COL.map(x=>`<div class="dot${x==c?' on':''}" data-c="${x}" style="background:${x}"></div>`).join('')+`<div class="dot pl${own?' on':''}" ${own?`style="background:${c};color:#fff"`:''}>+<input type="color" value="${c}"></div>`;const i=$('#dots input');i.oninput=()=>{O.color=i.value;renderDots();pv()}}
-$('#dots').onclick=e=>{const d=e.target.closest('.dot[data-c]');if(d){O.color=d.dataset.c;renderDots();pv()}};
-$('#fch').onclick=e=>{const b=e.target.closest('button');if(b){O.font=b.dataset.v;[...$('#fch').children].forEach(x=>x.classList.toggle('on',x==b));pv()}};
-function sum(){const t=(id,v)=>{const e=$('#'+id);if(e)e.textContent=v},ch=i=>$(i).checked,nm=STY.find(x=>x[0]==O.cap),P={sus:'sus',mijloc:'mijloc',jos:'jos'},
- lay={auto:'automat',wide:'cadru larg',stack:'sus/jos',square:'pătrat 1:1',crop:'doar crop'}[O.lay]||'',hd={cutie:'cutie',neon:'neon',galben:'text mare'}[O.hookd]||'';
- t('s1',`${{sus:'sus',mijloc:'mijloc',jos:'jos'}[O.pos]} · ${({mic:'mic',normal:'normal',mare:'mare'})[O.size]}`);
-
- t('s3',ch('#hk')?hd:'Oprit');t('s4',`${O.q}p${ch('#fx')?'':' · fără efecte'}${ch('#ct')?'':' · fără tăieri'}`);
- }
-document.addEventListener('change',e=>{if(e.target.matches('.acc input[type=checkbox]'))sum()});
-function pv(){sum();const s=O.cap,c=O.color,F=FN.find(f=>f[0]==O.font)||FN[0],sb=$('#pv .sb'),hk=$('#pv .hk'),W=['asta','e','secretul'],act=2;
- const up=O.lit=='maj'||(O.lit=='model'&&s!='simplu'&&s!='fara'),tx=w=>up?w.toUpperCase():w,fs=Math.round(({mic:9,normal:11,mare:14}[O.size])*(s=='word'?1.7:1)*({bebas:1.25,anton:1.1,bangers:1.12,archivo:.95}[O.font]||1));
- sb.style.cssText=`font-family:'${F[2]}',sans-serif;font-size:${fs}px;${O.pos=='sus'?'top:30%':O.pos=='mijloc'?'top:46%':'bottom:20%'};color:#fff;text-shadow:${s=='simplu'?'0 1px 3px #000':'-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000'}`;
- const hh=O.hookd, hx='ASTA NU ȚI-O SPUNE NIMENI';hk.innerHTML=hh=='cutie'?`<i>${hx}</i>`:`<span style="font-size:11px;color:${hh=='neon'?'#fff':c};text-shadow:${hh=='neon'?`0 0 6px ${c},0 0 12px ${c}`:'-1px -1px 0 #000,1px 1px 0 #000'}">${hx}</span>`;
- let h='';
- if(s=='fara')h='';else if(s=='word')h=`<span style="color:${c}">${tx(W[act])}</span>`;else if(s=='simplu')h=tx(W[act]);
- else h=W.map((w,i)=>{const a=i==act;if(s=='karaoke')return a?`<span style="color:${c}">${tx(w)}</span>`:tx(w);if(s=='evid')return a?`<span style="background:${c};padding:0 3px;border-radius:2px;text-shadow:none">${tx(w)}</span>`:tx(w);if(s=='colorat')return `<span style="color:${c}">${tx(w)}</span>`;if(s=='neon')return tx(w);if(s=='cutie')return tx(w);return a?`<span style="color:${c}">${tx(w)}</span>`:tx(w)}).join(' ');
- if(s=='neon')sb.style.textShadow=`0 0 4px ${c},0 0 9px ${c}`;if(s=='cutie'){sb.style.textShadow='none';h=`<span style="background:#000;padding:2px 4px">${h}</span>`}
- sb.innerHTML=h}
-function setCap(v){v={hormozi:'evid',pop:'word',minimal:'simplu'}[v]||v;if(!STY.some(s=>s[0]==v))v='clasic';O.cap=v;document.querySelectorAll('.cx').forEach(x=>x.classList.toggle('on',x.dataset.v==v));pv()}
-renderDots();setCap(O.cap);[...$('#fch').children].forEach(x=>x.classList.toggle('on',x.dataset.v==O.font));
-$('#caps').onclick=e=>{const c=e.target.closest('.cx');if(c)setCap(c.dataset.v)};
-const E={cookies:'YouTube a blocat descărcarea. Încearcă din nou peste câteva minute sau adaugă cookies în Setări → Avansat.',download:'Descărcarea a eșuat. Încearcă din nou peste câteva minute.',groq:'Eroare Groq (cheie sau limită).',gemini:'Toți furnizorii AI au eșuat (limită zilnică sau cheie). Încearcă mâine sau adaugă cheia NVIDIA.',nomoments:'Nu am găsit momente valide.',crash:'Procesarea a picat. Verifică tab-ul Actions din GitHub.',render:'Randarea a eșuat.'};
-async function go(){
- if(!S.t){toast('Conectează-te întâi în Setări');return tab('set')}
- const url=$('#u').value.trim();if(!url)return toast('Lipește linkul YouTube');
- $('#gb').disabled=true;await check();if(!CFG.groq||!CFG.gemini){$('#gb').disabled=false;toast('Lipsesc cheile API. Adaugă-le în Setări.');return tab('set')}
- const ln=O.len.split('-').map(Number),f=i=>$(i).checked,id='j'+Date.now(),
-  job={url,rules:$('#ru').value,clips:+O.clips,min:ln[0],max:ln[1],subs:f('#sb'),track:f('#tk'),hook:f('#hk'),fx:f('#fx'),cuts:f('#ct'),q:'1080',cap:O.cap,color:O.color,font:O.font,pos:O.pos,size:O.size,lit:O.lit,wpl:O.wpl=='auto'?0:+O.wpl,hookd:O.hookd,hookstyle:O.hs,layout:'auto',blur:O.bl!='negru',smart:true,sens:'mid'};
- try{CFG.opts={rules:job.rules,clips:O.clips,len:O.len,q:'1080',cap:O.cap,color:O.color,font:O.font,pos:O.pos,size:O.size,lit:O.lit,wpl:O.wpl,hookd:O.hookd,hs:O.hs,bl:O.bl,subs:job.subs,track:job.track,hook:job.hook,fx:job.fx,cuts:job.cuts};
-  await putf('config.json',JSON.stringify(CFG));await putf(`jobs/${id}.json`,JSON.stringify(job));
-  const r=await api(`/repos/${S.o}/${S.p}/actions/workflows/clip.yml/dispatches`,{method:'POST',body:JSON.stringify({ref:'main',inputs:{job:id}})});
-  if(!r.ok){let m='';try{m=(await r.json()).message||''}catch{}let hint=explain(r.status,'pornire');
-   if(r.status==422||r.status==404){const w=await api(`/repos/${S.o}/${S.p}/actions/workflows`);if(w.ok){const c=((await w.json()).workflows||[]).find(x=>x.path.endsWith('/clip.yml'));
-    if(!c)hint='Nu găsesc .github/workflows/clip.yml în repo-ul '+S.p+'.';else if(c.state!='active')hint='Workflow-ul clip e dezactivat. Actions → clip → Enable workflow.';
-    else if(c.name!='clip')hint='Fișierul clip.yml e greșit (nume găsit: '+c.name+'). Lipește din nou conținutul corect din clip.yml.';else hint=m||hint}}
-   throw new Error(hint)}
-  watch(id,Date.now());$('#prog').scrollIntoView({behavior:'smooth',block:'start'})}catch(e){$('#gb').disabled=false;toast(e.message,5000)}}
-function watch(id,t0){L.job=id;L.t0=t0;$('#prog').hidden=false;$('#pb').hidden=true;$('#bi').className='on';$('#bi').style.width='2%';$('#pp').textContent='2%';$('#pt').textContent='În coadă la GitHub…';$('#gb').disabled=true;clearInterval(T);
- T=setInterval(async()=>{
-  const x=await get(`results/${id}.json`);if(x)return end(JSON.parse(x));
-  const p=await get(`progress/${id}.json`);if(p){const j=JSON.parse(p);$('#bi').style.width=j.pct+'%';$('#pp').textContent=j.pct+'%';$('#pt').textContent=j.text}
-  const r=await api(`/repos/${S.o}/${S.p}/actions/runs?event=workflow_dispatch&per_page=10`),w=((await r.json()).workflow_runs||[]).find(q=>q.display_title==id);
-  if(w&&w.status=='completed'&&w.conclusion!='success'){clearInterval(T);L.job='';$('#bi').className='';$('#gb').disabled=false;$('#pp').textContent='✗';$('#pt').innerHTML=`Procesarea a picat. <a href="${w.html_url}" target="_blank">Vezi eroarea</a>`}
-  else if(w&&w.status=='in_progress'&&!p)$('#pt').textContent='Pregătesc serverul (instalări)…'},5000)}
-function end(j){clearInterval(T);L.job='';$('#bi').className='';$('#gb').disabled=false;
- if(j.ok){$('#bi').style.width='100%';$('#pp').textContent='100%';$('#pt').textContent=`Gata: ${j.n} clipuri`;$('#pb').hidden=false;if(j.timing){const t=j.timing,f=k=>fmt((t[k]||0)*1000);$('#pe').textContent=`Total ${f('total')} · audio ${f('descarcare_audio')} · transcriere ${f('transcriere')} · AI ${f('selectie_ai')} · randare ${f('randare')}`}}else{$('#pp').textContent='✗';$('#pt').textContent=E[j.code]||'Eșuat: '+j.code;$('#pe').textContent=j.msg?('Detalii: '+String(j.msg).slice(-220)):''}}
-setInterval(()=>{if(L.job)$('#pe').textContent='Timp scurs: '+fmt(Date.now()-L.t0)},1000);
-const ixp=async()=>{const r=await api(`${R()}/contents/index.json?ref=clips`);return r.ok?JSON.parse(decodeURIComponent(escape(atob((await r.json()).content.replace(/\n/g,''))))):{runs:[]}};
+const ER={cookies:'YouTube a blocat descărcarea. Încearcă din nou peste câteva minute sau adaugă cookies în Setări → Avansat.',download:'Descărcarea a eșuat. Încearcă din nou peste câteva minute.',groq:'Eroare Groq (cheie sau limită).',gemini:'Toți furnizorii AI au eșuat (limită sau cheie). Încearcă mai târziu sau adaugă cheia NVIDIA.',crash:'Procesarea a picat. Verifică Actions în GitHub.',render:'Randarea a eșuat.',master:'Sursa nu mai există (au trecut 48 h). Deschide ideea din nou din Idei.'};
+/* ---------- joburi (analiza / pregatire / randare) ---------- */
+const saveJobs=()=>{L.jobs=JSON.stringify(JOBS.slice(-12))};
+async function startJob(kind,job,label,extra={}){
+ const id=kind[0]+Date.now();job.mode=kind;await putf(`jobs/${id}.json`,JSON.stringify(job));
+ const r=await api(`/repos/${S.o}/${S.p}/actions/workflows/clip.yml/dispatches`,{method:'POST',body:JSON.stringify({ref:'main',inputs:{job:id}})});
+ if(!r.ok){let m='';try{m=(await r.json()).message||''}catch{}let hint=explain(r.status,'pornire');
+  if(r.status==422||r.status==404){const w=await api(`/repos/${S.o}/${S.p}/actions/workflows`);if(w.ok){const c=((await w.json()).workflows||[]).find(x=>x.path.endsWith('/clip.yml'));
+   if(!c)hint='Nu găsesc .github/workflows/clip.yml în repo-ul '+S.p+'.';else if(c.state!='active')hint='Workflow-ul clip e dezactivat. Actions → clip → Enable workflow.';
+   else if(c.name!='clip')hint='clip.yml e greșit (nume găsit: '+c.name+'). Lipește din nou conținutul corect.';else hint=m||hint}}
+  throw new Error(hint)}
+ JOBS.push({id,kind,label,t0:Date.now(),pct:2,text:'În coadă la GitHub…',...extra});saveJobs();renderJobs();renderIdeas();return id}
+function renderJobs(){const a=JOBS.filter(j=>!j.dismissed);$('#act').hidden=!a.length;
+ $('#jobs').innerHTML=a.map(j=>`<div class="job"><div class="top"><b>${{analyze:'Caut momente',prepare:'Pregătesc editorul',render:'Randez clipul'}[j.kind]}: ${esc(j.label).slice(0,40)}</b><span>${j.err?'✗':j.pct+'%'} · ${fmt(Date.now()-j.t0)}</span></div>${j.err?`<small>${esc(j.err)}</small> <button class="lnk" style="color:#fff" onclick="dismiss('${j.id}')">Închide</button>`:`<div class="bar"><i style="width:${j.pct}%"></i></div><small>${esc(j.text)}</small>`}</div>`).join('')}
+function dismiss(id){const j=JOBS.find(x=>x.id==id);if(j)j.dismissed=true;saveJobs();renderJobs();renderIdeas()}
+let polling=false;
+async function pollJobs(){if(polling||!S.t)return;polling=true;try{const act=JOBS.filter(j=>!j.done);if(!act.length)return;let runs=[];try{const r=await api(`/repos/${S.o}/${S.p}/actions/runs?event=workflow_dispatch&per_page=20`);runs=(await r.json()).workflow_runs||[]}catch{}
+ for(const j of act){try{const x=await get(`results/${j.id}.json`);if(x){await finishJob(j,JSON.parse(x));continue}
+  const p=await get(`progress/${j.id}.json`);if(p){const q=JSON.parse(p);j.pct=q.pct;j.text=q.text}else{const w=runs.find(q=>q.display_title==j.id);if(w&&w.status=='in_progress')j.text='Pregătesc serverul (instalări)…';
+   if(w&&w.status=='completed'&&w.conclusion!='success'){j.done=true;j.err='Procesarea a picat. Vezi eroarea în GitHub → Actions.'}}}catch(e){}}
+ saveJobs();renderJobs();renderIdeas()}finally{polling=false}}
+setInterval(pollJobs,5000);setInterval(()=>{if(JOBS.some(j=>!j.dismissed))renderJobs()},1000);
+async function finishJob(j,res){j.done=true;if(!res.ok){j.err=(ER[res.code]||'Eșuat: '+res.code)+(res.msg?' ('+String(res.msg).slice(-120)+')':'');return}
+ j.dismissed=true;
+ if(j.kind=='analyze'){await loadIdeas(j.id);toast('Am găsit '+(res.n||'')+' idei ✓')}
+ else if(j.kind=='prepare'){await refreshIndex();renderIdeas();toast('Editorul e gata ✓');const en=IX.work.find(w=>w.kind=='prep'&&w.aid==j.aid&&w.k==j.k);if(j.open&&en&&!E)openEditor(en)}
+ else if(j.kind=='render'){toast('Clip salvat în Clipuri ✓',4500);if(!$('#stor').hidden)load()}}
+/* ---------- idei ---------- */
+const ixp=async()=>{const r=await api(`${R()}/contents/index.json?ref=clips`);return r.ok?JSON.parse(decodeURIComponent(escape(atob((await r.json()).content.replace(/\n/g,''))))):{runs:[],work:[]}};
 const BC={};let LV=null;
 async function blob(sha,run,file,type,onp){if(BC[sha])return BC[sha];const H={headers:{Accept:'application/vnd.github.raw+json'}};let last;
  for(let i=0;i<3;i++){try{let r=await api(`${R()}/git/blobs/${sha}`,H);if(!r.ok)r=await api(`${R()}/contents/${run}/${file}?ref=clips`,H);if(!r.ok)throw new Error('GitHub '+r.status);
@@ -155,16 +132,40 @@ async function blob(sha,run,file,type,onp){if(BC[sha])return BC[sha];const H={he
   if(r.body&&r.body.getReader){const rd=r.body.getReader();for(;;){const{done,value}=await rd.read();if(done)break;ch.push(value);got+=value.length;onp&&onp(got,len,0)}}else{const ab=new Uint8Array(await r.arrayBuffer());ch.push(ab);got=ab.length}
   if(type=='video/mp4'){if(LV)delete BC[LV];LV=sha}return BC[sha]=new Blob(ch,{type})}catch(e){last=e;onp&&onp(0,0,i+1);await sleep(1500*(i+1))}}
  throw last}
+async function refreshIndex(){try{IX=await ixp()}catch{}IX.work=IX.work||[];IX.runs=IX.runs||[]}
+const ago=ts=>{const h=(Date.now()/1000-ts)/3600;return h<1?Math.max(1,Math.round(h*60))+' min':Math.round(h)+' h'};
+async function loadIdeas(id){await refreshIndex();const ens=IX.work.filter(w=>w.kind=='ideas'&&Date.now()/1000-w.ts<172800);
+ if(!ens.length){AN=null;renderAnalyses(ens);renderIdeas();return}
+ const en=ens.find(w=>w.id==id)||ens.find(w=>w.id==L.an)||ens[0];
+ try{const bl=await blob(en.files['ideas.json'],en.id,'ideas.json','application/json');AN={id:en.id,ts:en.ts,...JSON.parse(await bl.text())};L.an=en.id}catch(e){toast('Nu pot citi ideile: '+e.message)}
+ renderAnalyses(ens);renderIdeas()}
+function renderAnalyses(ens){$('#anl').innerHTML=ens.length>1?'<div class="chips">'+ens.map(w=>`<button class="${AN&&AN.id==w.id?'on':''}" onclick="loadIdeas('${w.id}')">${esc((w.title||'Video').slice(0,28))} · ${ago(w.ts)}</button>`).join('')+'</div>':''}
+function renderIdeas(){const el=$('#idl');if(!AN){el.innerHTML='';return}
+ const pubs=JSON.parse(L.pubs||'[]');
+ el.innerHTML=`<div class="card" style="padding:14px"><h3>${esc(AN.title||'Video')}</h3><small>${AN.ideas.length} idei găsite. Apasă pe cea care îți place: se descarcă doar ea și se deschide în editor.</small></div>`+AN.ideas.map(i=>{
+  const prep=IX.work.find(w=>w.kind=='prep'&&w.aid==AN.id&&w.k==i.k),run=JOBS.find(j=>!j.done&&j.kind=='prepare'&&j.aid==AN.id&&j.k==i.k),draft=prep&&L['d_'+prep.id],pub=pubs.includes(AN.id+'_'+i.k);
+  const btn=run?`<button class="go sec" disabled>${run.pct}%</button>`:prep?`<button class="go ${draft?'sec':'ok'}" onclick="openIdea(${i.k})">${draft?'Continuă':'Editează'}</button>`:`<button class="go" onclick="openIdea(${i.k})">Editează</button>`;
+  return `<div class="ic"><div class="sc">${i.score}</div><div class="it"><b>${esc(i.title)}</b><div class="hk">“${esc(i.hooks[0]||'')}”</div><p>${esc(i.why)}</p><span class="tg">${fs2(i.start)}–${fs2(i.end)} · ${i.dur}s</span>${run?'<span class="tg r">se pregătește…</span>':prep?'<span class="tg g">gata de editat</span>':''}${draft?'<span class="tg">ciornă salvată</span>':''}${pub?'<span class="tg r">publicat</span>':''}</div>${btn}</div>`}).join('')}
+async function openIdea(k){const i=AN.ideas.find(x=>x.k==k);const prep=IX.work.find(w=>w.kind=='prep'&&w.aid==AN.id&&w.k==k);
+ if(prep)return openEditor(prep);if(JOBS.some(j=>!j.done&&j.kind=='prepare'&&j.aid==AN.id&&j.k==k))return toast('Se pregătește deja…');
+ try{await startJob('prepare',{url:AN.url,aid:AN.id,k,idea:i},i.title,{aid:AN.id,k,open:true});toast('Descarc momentul… durează 3-6 minute')}catch(e){toast(e.message,5500)}}
+async function findIdeas(){
+ if(!S.t){toast('Conectează-te întâi în Setări');return tab('set')}
+ const url=$('#u').value.trim();if(!url)return toast('Lipește linkul YouTube');
+ $('#gb').disabled=true;await check();if(!CFG.groq||!(CFG.gemini||CFG.nvidia)){$('#gb').disabled=false;toast('Lipsesc cheile API. Adaugă-le în Setări.');return tab('set')}
+ const ln=O.len.split('-').map(Number),job={url,rules:$('#ru').value,n:+O.n,min:ln[0],max:ln[1]};
+ try{CFG.opts={rules:job.rules,n:O.n,len:O.len};await putf('config.json',JSON.stringify(CFG));await startJob('analyze',job,url.replace(/^https?:\/\/(www\.)?/,''));toast('Pornit. Durează 3-6 minute.')}catch(e){toast(e.message,5500)}
+ $('#gb').disabled=false}
+/* ---------- clipuri finale ---------- */
 const dispatchClean=async m=>{const r=await api(`/repos/${S.o}/${S.p}/actions/workflows/clean.yml/dispatches`,{method:'POST',body:JSON.stringify({ref:'main',inputs:{mode:m}})});if(!r.ok)throw new Error(r.status==404?'Lipsește clean.yml din repo-ul public.':explain(r.status))};
-async function load(){const el=$('#list');el.innerHTML='<div class="m">Se încarcă…</div>';const ix=await ixp(),hb=+L.hide||0;el.innerHTML='';let n=0;
- ix.runs.forEach(run=>{const age=Date.now()-run.ts*1000;if(age>172800e3||run.ts*1000<hb)return;const left=Math.max(1,Math.round(48-age/36e5));
-  run.clips.forEach(t=>{n++;const d=document.createElement('div');d.className='vc';d.innerHTML=`<div class="ph"></div><div class="vb"><b>${esc(t.hook||t.file)}</b><small>${t.dur?t.dur+' s · ':''}se șterge în ${left}h</small></div>`;
+async function load(){const el=$('#list');el.innerHTML='<div class="m">Se încarcă…</div>';await refreshIndex();const hb=+L.hide||0;el.innerHTML='';let n=0;
+ IX.runs.forEach(run=>{const age=Date.now()-run.ts*1000;if(age>172800e3||run.ts*1000<hb)return;const left=Math.max(1,Math.round(48-age/36e5));
+  run.clips.forEach(t=>{n++;const d=document.createElement('div');d.className='vc';d.innerHTML=`<div class="ph"></div><div class="vb"><b>${esc(t.hook||t.reason||t.file)}</b><small>${t.dur?Math.round(t.dur)+' s · ':''}se șterge în ${left}h</small></div>`;
    if(t.tsha)blob(t.tsha,run.id,t.thumb,'image/jpeg').then(bl=>{const i=new Image();i.src=URL.createObjectURL(bl);d.querySelector('.ph').prepend(i)}).catch(()=>{});
    d.onclick=()=>openM(run,t);el.append(d)})});
- if(!n)el.innerHTML='<div class="m">Niciun clip încă.</div>';
- try{const o=await api(R()+'/releases?per_page=1');$('#imp').hidden=!(o.ok&&(await o.json()).length)}catch{}}
-async function openM(run,t){const v=$('#mv'),sv=$('#msv'),ios=/iPhone|iPad|iPod/.test(navigator.userAgent);v.removeAttribute('src');document.body.classList.add('lock');$('#mt').textContent=t.hook||t.file;$('#mr').textContent=[t.reason,t.dur?t.dur+' s':''].filter(Boolean).join(' · ');
- $('#mdsc').textContent=t.desc||'';$('#malt').innerHTML=(t.alts&&t.alts.length)?'<small>Alte variante de hook (apasă ca să copiezi):</small>'+t.alts.map(a=>`<div class="desc alt" style="cursor:pointer;margin:6px 0">${esc(a)}</div>`).join(''):'';document.querySelectorAll('#malt .alt').forEach(e=>e.onclick=()=>navigator.clipboard.writeText(e.textContent).then(()=>toast('Hook copiat')).catch(()=>{}));$('#mdsc').style.display=t.desc?'block':'none';$('#mcp').style.display=t.desc?'block':'none';$('#md').classList.add('s');
+ if(!n)el.innerHTML='<div class="m">Niciun clip încă. Publică unul din editor.</div>'}
+async function openM(run,t){const v=$('#mv'),sv=$('#msv'),ios=/iPhone|iPad|iPod/.test(navigator.userAgent);v.removeAttribute('src');document.body.classList.add('lock');$('#mt').textContent=t.hook||t.reason||t.file;$('#mr').textContent=[t.reason,t.dur?Math.round(t.dur)+' s':''].filter(Boolean).join(' · ');
+ $('#mdsc').textContent=t.desc||'';$('#mdsc').style.display=t.desc?'block':'none';$('#mcp').style.display=t.desc?'block':'none';$('#md').classList.add('s');
  $('#mgh').href=`https://github.com/${S.o}/${S.v}/blob/clips/${run.id}/${t.file}`;sv.disabled=true;sv.textContent='Se descarcă…';$('#mst').textContent='Se descarcă clipul…';let bl=null;
  $('#msv').onclick=()=>{if(!bl)return;const f=new File([bl],t.file,{type:'video/mp4'});if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f]}).catch(e=>{if(e.name!='AbortError')toast('Nu pot salva: '+e.name+'. Încearcă Deschide în GitHub.',5000)});else Object.assign(document.createElement('a'),{href:URL.createObjectURL(bl),download:t.file}).click()};
  $('#mcp').onclick=()=>{navigator.clipboard.writeText((t.hook?t.hook+'\n':'')+(t.desc||'')).then(()=>toast('Text copiat')).catch(()=>toast('Nu pot copia'))};
@@ -172,39 +173,163 @@ async function openM(run,t){const v=$('#mv'),sv=$('#msv'),ios=/iPhone|iPad|iPod/
   v.src=URL.createObjectURL(bl);$('#mst').textContent='';sv.disabled=false;sv.textContent=ios?'Salvează în Poze':'Descarcă';v.play().catch(()=>{})}
  catch(e){$('#mst').textContent='Nu am putut descărca clipul ('+(e.name||'')+': '+e.message+'). Folosește Deschide în GitHub.';sv.textContent='Indisponibil'}}
 function closeM(){const v=$('#mv');v.pause();if(v.src)URL.revokeObjectURL(v.src);v.removeAttribute('src');$('#md').classList.remove('s');document.body.classList.remove('lock')}
-async function clr(){if(!confirm('Ștergi toate clipurile?'))return;try{await dispatchClean('all');L.hide=Date.now();toast('Se șterg… durează ~30 s');load()}catch(e){toast(e.message,5000)}}
-async function importOld(){try{await dispatchClean('import');toast('Import pornit. Revino în 1-2 minute.',5000);$('#imp').hidden=true;setTimeout(load,90000)}catch(e){toast(e.message,5000)}}
-const SEC=[{k:'groq',t:'Cheie Groq'},{k:'gemini',t:'Cheie Gemini'},{k:'nvidia',t:'Cheie NVIDIA NIM (opțional)',opt:1}];
+async function clr(m){if(!confirm(m=='all'?'Ștergi toate clipurile gata?':'Ștergi ideile și sursele de lucru (editorul va trebui pregătit din nou)?'))return;try{await dispatchClean(m);if(m=='all')L.hide=Date.now();else{AN=null;IX.work=[];renderIdeas();renderAnalyses([])}toast('Se șterg… durează ~30 s');if(m=='all')load()}catch(e){toast(e.message,5000)}}
+/* ---------- setari ---------- */
+const SEC=[{k:'groq',t:'Cheie Groq'},{k:'gemini',t:'Cheie Gemini'},{k:'nvidia',t:'Cheie NVIDIA NIM (Qwen 3.5, gratuit)',opt:1},{k:'pexels',t:'Cheie Pexels (B-roll)',opt:1}];
 function renderSec(){$('#secs').innerHTML=SEC.map(s=>{const has=HAS[s.k],ed=ED.has(s.k)||!has;
- return `<div class="sec"><div class="sh"><b>${s.t}</b><span class="tag ${has?'ok':(s.opt?'opt':'no')}">${has?'salvat ✓':(s.opt?'opțional':'lipsește')}</span></div>`+(ed?(s.area?`<textarea id="f_${s.k}" rows="3" placeholder="Lipește conținutul cookies.txt"></textarea>`:`<input id="f_${s.k}" type="password" autocomplete="off" placeholder="Lipește cheia ${has?'nouă':''}">`)+(has?`<button class="lnk" onclick="cancel('${s.k}')">Anulează</button>`:''):`<div class="pv">${esc(PRE[s.k]||'')}</div><button class="lnk" onclick="edit('${s.k}')">Schimbă</button>`)+`</div>`}).join('')}
+ return `<div class="sec2"><div class="sh"><b>${s.t}</b><span class="tag ${has?'ok':(s.opt?'opt':'no')}">${has?'salvat ✓':(s.opt?'opțional':'lipsește')}</span></div>`+(ed?`<input id="f_${s.k}" type="password" autocomplete="off" placeholder="Lipește cheia ${has?'nouă':''}">`+(has?`<button class="lnk" onclick="cancel('${s.k}')">Anulează</button>`:''):`<div class="pv">${esc(PRE[s.k]||'')}</div><button class="lnk" onclick="edit('${s.k}')">Schimbă</button>`)+`</div>`}).join('')}
 function edit(k){ED.add(k);renderSec();$('#f_'+k).focus()}function cancel(k){ED.delete(k);renderSec()}
 const mask=v=>v?(v.length>10?v.slice(0,4)+'…'+v.slice(-4):'••••••'):'';
 async function check(){['o','t','p','v'].forEach(k=>{const e=$('#s_'+k);if(document.activeElement!==e)e.value=S[k]||''});
- if(!S.t){HAS={};PRE={};renderSec();$('#chk').textContent='Completează conectarea și apasă Salvează tot.';$('#warn').hidden=true;return}
+ if(!S.t){HAS={};PRE={};renderSec();$('#chk').textContent='Completează conectarea și apasă Salvează.';$('#warn').hidden=true;return}
  const o=[];let r=await api(R());
- if(r.ok){o.push(['Repo privat găsit',1]);if(!(await r.json()).private)o.push(['ATENȚIE: repo-ul privat e PUBLIC. Fă-l privat.',0])}else{o.push([explain(r.status),0]);HAS={};renderSec();$('#chk').innerHTML=o.map(x=>`<div style="color:var(--r)">✗ ${esc(x[0])}</div>`).join('');return}
- CFG=await loadCfg();HAS={groq:!!CFG.groq,gemini:!!CFG.gemini,nvidia:!!CFG.nvidia};PRE={groq:mask(CFG.groq),gemini:mask(CFG.gemini),nvidia:mask(CFG.nvidia)};
+ if(r.ok){o.push(['Repo privat găsit',1]);if(!(await r.json()).private)o.push(['ATENȚIE: repo-ul privat e PUBLIC. Fă-l privat.',0])}else{o.push([explain(r.status),0]);HAS={};renderSec();$('#chk').innerHTML=o.map(x=>`<div style="color:var(--r2)">✗ ${esc(x[0])}</div>`).join('');return}
+ CFG=await loadCfg();HAS={groq:!!CFG.groq,gemini:!!CFG.gemini,nvidia:!!CFG.nvidia,pexels:!!CFG.pexels};PRE={groq:mask(CFG.groq),gemini:mask(CFG.gemini),nvidia:mask(CFG.nvidia),pexels:mask(CFG.pexels)};
  const c=await api(`${R()}/commits?path=cookies.txt&per_page=1`),cj=c.ok?await c.json():[];HAS.cookies=cj.length>0;PRE.cookies=cj.length?'salvate ✓ ('+new Date(cj[0].commit.author.date).toLocaleDateString('ro')+')':'';$('#ckst').textContent=PRE.cookies;
- if(!window._ap&&CFG.opts){window._ap=1;const q=CFG.opts;$('#ru').value=q.rules||'';setSeg('clips',q.clips||5);setSeg('len',q.len||'40-60');setSeg('q',q.q||'1080');setCap(q.cap||'simplu');if(q.color){O.color=q.color;renderDots()}if(q.font){O.font=q.font;[...$('#fch').children].forEach(x=>x.classList.toggle('on',x.dataset.v==O.font))}['pos','size','lit','wpl','hookd'].forEach(k=>q[k]&&setSeg(k,q[k]));setSeg('hs',q.hs||'auto');setSeg('bl',q.bl||'blur');$('#sb').checked=q.subs!==false;$('#tk').checked=q.track!==false;$('#hk').checked=q.hook!==false;$('#fx').checked=q.fx!==false;$('#ct').checked=q.cuts!==false}
- if(!ED.size)renderSec();const ok=HAS.groq&&HAS.gemini;$('#warn').hidden=ok;$('#hs').textContent=ok?'● gata':'';
- $('#chk').innerHTML=o.map(x=>`<div style="color:${x[1]?'#14833b':'var(--r)'}">${x[1]?'✓':'✗'} ${esc(x[0])}</div>`).join('')}
-async function saveAll(){const b=$('#sv'),st=$('#sst');b.disabled=true;b.textContent='Se salvează…';st.style.color='#14833b';st.textContent='';const done=[];
+ if(!window._ap&&CFG.opts){window._ap=1;const q=CFG.opts;$('#ru').value=q.rules||'';setSeg('n',q.n||10);setSeg('len',q.len||'30-60')}
+ if(!ED.size)renderSec();const ok=HAS.groq&&(HAS.gemini||HAS.nvidia);$('#warn').hidden=ok;$('#hs').textContent=ok?'● gata':'';
+ $('#chk').innerHTML=o.map(x=>`<div style="color:${x[1]?'#86efac':'var(--r2)'}">${x[1]?'✓':'✗'} ${esc(x[0])}</div>`).join('')}
+async function saveAll(){const b=$('#sv'),st=$('#sst');b.disabled=true;b.textContent='Se salvează…';st.style.color='#86efac';st.textContent='';const done=[];
  try{const n={o:$('#s_o').value.trim(),t:$('#s_t').value.trim(),p:$('#s_p').value.trim()||'klipro',v:$('#s_v').value.trim()||'klipro-storage'};
   if(!n.o||!n.t)throw new Error('Completează utilizatorul și tokenul GitHub.');S=n;L.k=JSON.stringify(S);done.push('conexiune');
   const r0=await api(R());if(!r0.ok)throw new Error(explain(r0.status));if(!(await r0.json()).private)throw new Error('Repo-ul privat e public. Fă-l privat în GitHub, apoi salvează din nou.');
   const ch={};SEC.forEach(s=>{const e=$('#f_'+s.k);if(e&&e.value.trim())ch[s.k]=e.value.trim()});const ck=$('#f_cookies').value.trim();if(ck)ch.cookies=ck;
-  if(SEC.some(s=>ch[s.k])){const c=await loadCfg();SEC.forEach(s=>{if(ch[s.k]){c[s.k]=ch[s.k];done.push(s.t.replace('Cheie ','').replace(' (opțional)',''))}});await putf('config.json',JSON.stringify(c))}
+  if(SEC.some(s=>ch[s.k])){const c=await loadCfg();SEC.forEach(s=>{if(ch[s.k]){c[s.k]=ch[s.k];done.push(s.t.replace('Cheie ','').split(' (')[0])}});await putf('config.json',JSON.stringify(c))}
   if(ch.cookies){await putf('cookies.txt',ch.cookies+'\n');done.push('cookies')}
   ED.clear();$('#f_cookies').value='';st.textContent='Salvat ✓ '+done.join(' · ');toast('Salvat ✓')}
- catch(e){st.style.color='var(--r)';st.textContent=(done.length?'Salvat: '+done.join(', ')+'. ':'')+'Eroare: '+e.message}
+ catch(e){st.style.color='var(--r2)';st.textContent=(done.length?'Salvat: '+done.join(', ')+'. ':'')+'Eroare: '+e.message}
  b.disabled=false;b.textContent='Salvează';await check()}
 const b64u=s=>btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 function link(){return location.origin+location.pathname+'#c='+b64u(JSON.stringify(S))}
 function lib(){return window.qrcode?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';s.onload=ok;s.onerror=()=>{const t=document.createElement('script');t.src='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';t.onload=ok;t.onerror=no;document.head.append(t)};document.head.append(s)})}
 async function qr(){if(!S.t)return toast('Salvează întâi conexiunea');const b=$('#qrbox');b.textContent='Se generează…';
  try{await lib();const q=qrcode(0,'L');q.addData(link());q.make();b.innerHTML='<img alt="QR" src="'+q.createDataURL(5,2)+'"><small>Scanează cu camera iPhone-ului și apasă linkul. Codul conține tokenul, nu-l arăta nimănui.</small>'}
- catch{b.innerHTML='<small>Nu am putut genera codul QR (fără internet?). Deschide acest link pe telefon:</small><input readonly value="'+esc(link())+'" onclick="this.select()">'}}
+ catch{b.innerHTML='<small>Nu am putut genera codul QR. Deschide acest link pe telefon:</small><input readonly value="'+esc(link())+'" onclick="this.select()">'}}
+/* ---------- EDITOR ---------- */
+const CAPS={karaoke:{sz:62,mw:3,up:1},evid:{sz:62,mw:3,up:1},word:{sz:120,mw:1,up:1},clasic:{sz:64,mw:3,up:1},colorat:{sz:64,mw:3,up:1},neon:{sz:64,mw:3,up:1},cutie:{sz:60,mw:3,up:1},simplu:{sz:62,mw:1,up:0},fara:{sz:62,mw:3,up:0}};
+const FNT={impl:['Montserrat',1],montserrat:['Montserrat',1],poppins:['Poppins',1],anton:['Anton',1.1],bebas:['Bebas Neue',1.3],bangers:['Bangers',1.15],archivo:['Archivo Black',.95]};
+const STY=[['karaoke','Karaoke'],['evid','Evidențiat'],['word','Un cuvânt'],['clasic','Clasic'],['colorat','Colorat'],['neon','Neon'],['cutie','Cutie'],['simplu','Simplu'],['fara','Fără']];
+const COL=['#FFE600','#6EE76E','#E11D2E','#5DB7F2','#EC4899','#F0922F','#FFFFFF'];
+const FN=[['impl','Implicit'],['poppins','Poppins'],['anton','Anton'],['bebas','Bebas'],['bangers','Bangers'],['archivo','Archivo']];
+const TPL=[{n:'Clean',cap:'simplu',color:'#FFFFFF',font:'impl',pos:'jos',size:'normal',lit:'model',wpl:'auto',hookd:'cutie'},
+ {n:'Hormozi',cap:'evid',color:'#FFE600',font:'anton',pos:'jos',size:'normal',lit:'maj',wpl:'auto',hookd:'galben'},
+ {n:'Neon',cap:'neon',color:'#EC4899',font:'poppins',pos:'mijloc',size:'normal',lit:'maj',wpl:'auto',hookd:'neon'},
+ {n:'Karaoke',cap:'karaoke',color:'#6EE76E',font:'impl',pos:'jos',size:'normal',lit:'maj',wpl:'auto',hookd:'cutie'},
+ {n:'Roșu',cap:'colorat',color:'#E11D2E',font:'bebas',pos:'mijloc',size:'mare',lit:'maj',wpl:'auto',hookd:'galben'},
+ {n:'Un cuvânt',cap:'word',color:'#FFE600',font:'bangers',pos:'mijloc',size:'normal',lit:'maj',wpl:'1',hookd:'neon'}];
+const BASE={blur:true,fx:true,subs:true,hook:true,kw:true};
+function capInfo(st){const c=CAPS[st.cap]||CAPS.clasic,f=FNT[st.font]||FNT.impl;return{c,f,up:st.lit=='maj'?true:st.lit=='norm'?false:!!c.up,mw:(+st.wpl)||c.mw,sz:c.sz*({mic:.85,mare:1.25}[st.size]||1)*f[1]}}
+function subBox(ws,act,st,px,keys){const ci=capInfo(st),n=st.cap,col=st.color,tx=w=>ci.up?w.toUpperCase():w,ks=(keys||[]).map(k=>k.toLowerCase());
+ const isk=w=>st.kw!==false&&['evid','clasic','cutie'].includes(n)&&ks.includes(w.toLowerCase().replace(/[.,!?;:"]/g,''));
+ let css=`font-family:'${ci.f[0]}',sans-serif;font-size:${(ci.sz*px).toFixed(1)}px;color:#fff;`;
+ css+=n=='simplu'?`text-shadow:0 ${3*px}px ${6*px}px #000b;`:n=='neon'?`text-shadow:0 0 ${8*px}px ${col},0 0 ${18*px}px ${col};`:`-webkit-text-stroke:${(7*px).toFixed(1)}px #000;paint-order:stroke fill;`;
+ if(n=='colorat'||n=='word')css+=`color:${col};`;
+ let h='';if(n=='fara')return{css,html:''};
+ if(n=='word')h=tx(ws[act]||'');else if(n=='simplu')h=tx(ws[act]||'');
+ else h=ws.map((w,i)=>{const a=i==act;let s=esc(tx(w));if(n=='karaoke')return a?`<span style="color:${col}">${s}</span>`:s;
+  if(n=='evid')return a?`<span style="background:${col};-webkit-text-stroke:0;padding:0 ${6*px}px;border-radius:${6*px}px;color:#000">${s}</span>`:s;
+  if(isk(w))return `<span style="color:${col}">${s}</span>`;return s}).join(' ');
+ if(n=='cutie')h=`<span style="background:#000;padding:${4*px}px ${10*px}px;-webkit-text-stroke:0">${h}</span>`;
+ return{css,html:h}}
+function hkBox(t,st,px){const f=FNT[st.font]||FNT.impl,hd=st.hookd,col=st.color,base=`font-family:'${f[0]}',sans-serif;`;t=esc(t.toUpperCase());
+ if(hd=='neon')return{css:base+`font-size:${76*f[1]*px}px;color:#fff;text-shadow:0 0 ${8*px}px ${col},0 0 ${20*px}px ${col};`,html:t};
+ if(hd=='galben')return{css:base+`font-size:${76*f[1]*px}px;color:${col};-webkit-text-stroke:${14*px}px #000;paint-order:stroke fill;`,html:t};
+ return{css:base+`font-size:${58*f[1]*px}px;color:#fff;`,html:`<span style="background:#E11D2E;padding:${10*px}px ${22*px}px;box-decoration-break:clone;-webkit-box-decoration-break:clone;line-height:1.55">${t}</span>`}}
+const V=$('#vid'),CV=$('#cv'),cx=CV.getContext('2d'),BG=document.createElement('canvas');BG.width=36;BG.height=64;const bx=BG.getContext('2d');
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),NI=(a,b)=>Math.round(a/b);
+function defSpec(p){const st=JSON.parse(L.style||'null')||{...TPL[0]};return{a:p.a,b:p.b,scenes:p.scenes.map(s=>({...s})),hook:(p.idea.hooks||[])[0]||p.idea.title||'',hi:0,style:{...BASE,...st},broll:[]}}
+function interp(pts,t){if(!pts||!pts.length)return null;if(t<=pts[0][0])return pts[0][1];for(let i=1;i<pts.length;i++)if(t<=pts[i][0]){const[a,x]=pts[i-1],[b,y]=pts[i];return x+(y-x)*(t-a)/Math.max(1e-3,b-a)}return pts[pts.length-1][1]}
+function sceneAt(t){const sc=E.spec.scenes;return sc.find(s=>t>=s.a&&t<s.b)||(t<sc[0].a?sc[0]:sc[sc.length-1])}
+function cropCx(s,t){if(s.mx!=null)return s.mx;const v=interp(s.tr,t);return v==null?(s.cx??.5):v}
+function twoCr(fa,w,h){const ar=1080/960;let ch=clamp((fa[0][3]+fa[1][3])/2*4.6,.5*h,h),cw=ch*ar;if(cw>w){cw=w;ch=cw/ar}return[cw,ch]}
+function draw(t){const W=360,H=640,vw=V.videoWidth,vh=V.videoHeight;if(!vw)return;const s=sceneAt(t),st=E.spec.style,P=E.prep,k=vw/P.w;
+ cx.fillStyle='#000';cx.fillRect(0,0,W,H);const br=E.spec.broll.find(b=>t>=b.a&&t<b.b);
+ if(br&&br.img&&br.img.naturalWidth){const iw=br.img.naturalWidth,ih=br.img.naturalHeight,sc=Math.max(W/iw,H/ih);cx.drawImage(br.img,(W-iw*sc)/2,(H-ih*sc)/2,iw*sc,ih*sc);return}
+ if(s.mode=='wide'){if(st.blur){const cw=vh*9/16;bx.drawImage(V,Math.max(0,(vw-cw)/2),0,Math.min(cw,vw),vh,0,0,36,64);cx.imageSmoothingEnabled=true;cx.drawImage(BG,0,0,36,64,0,0,W,H);cx.fillStyle='#0003';cx.fillRect(0,0,W,H)}
+  const h2=W*vh/vw;cx.drawImage(V,0,0,vw,vh,0,(H-h2)/2,W,h2)}
+ else if(s.mode=='split'&&s.fa){const[cw,ch]=twoCr(s.fa,P.w,P.h);for(let i=0;i<2;i++){const f=s.fa[i],tr=s.tr2&&s.tr2[i],c=tr&&tr.length?interp(tr,t):f[0]/P.w,x=clamp(c*P.w-cw/2,0,P.w-cw),y=clamp(f[1]-.42*ch,0,P.h-ch);cx.drawImage(V,x*k,y*k,cw*k,ch*k,0,i*H/2,W,H/2)}}
+ else{const sw=vh*9/16,x=clamp(cropCx(s,t)*vw-sw/2,0,Math.max(0,vw-sw));cx.drawImage(V,x,0,Math.min(sw,vw),vh,0,0,W,H)}}
+function regroup(){const sp=E.spec,ws=E.prep.words.filter(w=>w[1]>=sp.a-.15&&w[2]<=sp.b+.2),ci=capInfo(sp.style);E.groups=[];let cur=[];
+ for(const w of ws){if(cur.length&&(cur.length>=ci.mw||cur.reduce((a,z)=>a+z[0].length,0)+w[0].length>24)){E.groups.push(cur);cur=[]}cur.push(w)}if(cur.length)E.groups.push(cur)}
+function overlay(t){const sp=E.spec,st=sp.style,stg=$('#stg'),px=stg.clientWidth/1080,s=sceneAt(t),hk=$('#hkt'),sb=$('#sbt'),split=s.mode=='split';
+ if(st.hook&&sp.hook&&t-sp.a<3.4&&t>=sp.a){const b=hkBox(sp.hook,st,px);hk.style.cssText=b.css+(split?'bottom:53%;top:auto;':'');hk.innerHTML=b.html;hk.style.display='block'}else hk.style.display='none';
+ let g=null;if(st.subs&&st.cap!='fara')for(const q of E.groups){if(t>=q[0][1]&&t<=q[q.length-1][2]+.05){g=q;break}}
+ if(!g){sb.style.display='none'}else{let act=0;g.forEach((w,i)=>{if(t>=w[1])act=i});const b=subBox(g.map(w=>w[0]),act,st,px,E.prep.idea.keys);const pos=split?'mijloc':st.pos;
+  sb.style.cssText=b.css+(pos=='sus'?`top:27%;`:pos=='mijloc'?`top:50%;transform:translateY(-50%);`:`bottom:33.3%;`);sb.innerHTML=b.html;sb.style.display='block'}
+ $('#pbr').style.display=st.fx?'block':'none';$('#pbr').style.width=clamp((t-sp.a)/(sp.b-sp.a)*100,0,100)+'%'}
+function frame(){if(!E)return;const sp=E.spec;let t=V.currentTime;if(!V.paused&&t>=sp.b){V.pause();V.currentTime=sp.a;t=sp.a;$('#pp').textContent='▶'}
+ E.t=t;draw(t);overlay(t);const sk=$('#sk');if(document.activeElement!==sk)sk.value=t;$('#tt').textContent=fs2(t-sp.a)+' / '+fs2(sp.b-sp.a);
+ if(E.sc!==sceneAt(t)){E.sc=sceneAt(t);if(E.tab=='cadru')drawPanel()}E.raf=requestAnimationFrame(frame)}
+function playPause(){if(V.paused){if(V.currentTime>=E.spec.b-.1||V.currentTime<E.spec.a)V.currentTime=E.spec.a;V.play();$('#pp').textContent='❚❚'}else{V.pause();$('#pp').textContent='▶'}}
+$('#sk').addEventListener('input',e=>{V.currentTime=+e.target.value});
+function seekTo(t){V.currentTime=clamp(t,E.spec.a,E.spec.b-.05)}
+async function openEditor(en){document.body.classList.add('lock');$('#ed').classList.add('s');$('#el').classList.add('s');$('#elt').textContent='Se încarcă editorul…';$('#els').textContent='';E=null;
+ try{const pj=JSON.parse(await(await blob(en.files['prep.json'],en.id,'prep.json','application/json')).text());
+  const pb=await blob(en.files['proxy.mp4'],en.id,'proxy.mp4','video/mp4',(g,l,t2)=>{$('#els').textContent=t2?`Eroare de rețea, reîncerc (${t2}/3)…`:`${(g/1e6).toFixed(1)}${l?' / '+(l/1e6).toFixed(1):''} MB`});
+  let dr=null;try{dr=JSON.parse(L['d_'+en.id]||'null')}catch{}
+  E={pid:en.id,prep:pj,spec:dr||defSpec(pj),tab:'sab',t:pj.a};E.spec.broll.forEach(b=>{b.img=new Image();b.img.src=b.th});
+  $('#et').textContent=pj.idea.title;V.src=URL.createObjectURL(pb);await new Promise((ok,no)=>{V.onloadedmetadata=ok;V.onerror=()=>no(new Error('video'))});
+  setRange();V.currentTime=E.spec.a;regroup();E.sc=null;$('#el').classList.remove('s');$('#pp').textContent='▶';drawTabs();drawPanel();frame()}
+ catch(e){$('#elt').textContent='Nu pot deschide editorul';$('#els').textContent=e.message+'. Dacă au trecut 48 h, apasă Înapoi și pregătește ideea din nou.'}}
+function setRange(){const sk=$('#sk');sk.min=E.spec.a;sk.max=E.spec.b}
+let dt;function dirty(){clearTimeout(dt);dt=setTimeout(saveDraft,400)}
+function saveDraft(){if(E)L['d_'+E.pid]=JSON.stringify(E.spec,(k,v)=>k=='img'?undefined:v)}
+function closeEd(){if(E){cancelAnimationFrame(E.raf);clearTimeout(dt)}V.pause();if(V.src)URL.revokeObjectURL(V.src);V.removeAttribute('src');E=null;$('#ed').classList.remove('s');document.body.classList.remove('lock');renderIdeas()}
+function saveBack(){if(E){saveDraft();L.style=JSON.stringify(styleOnly(E.spec.style))}closeEd();toast('Salvat. Alege altă idee ↓')}
+const styleOnly=s=>({cap:s.cap,color:s.color,font:s.font,pos:s.pos,size:s.size,lit:s.lit,wpl:s.wpl,hookd:s.hookd});
+const TABS=[['sab','Șabloane'],['hook','Hook'],['sub','Subtitrări'],['cadru','Cadru'],['broll','B-roll'],['taie','Tăiere']];
+function drawTabs(){$('#tabs').innerHTML=TABS.map(t=>`<button data-t="${t[0]}" class="${E.tab==t[0]?'on':''}">${t[1]}</button>`).join('')}
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){E.tab=b.dataset.t;drawTabs();drawPanel()}});
+const dots=()=>`<div class="dots">${COL.map(c=>`<div class="dot${E.spec.style.color.toUpperCase()==c?' on':''}" data-a="color" data-v="${c}" style="background:${c}"></div>`).join('')}</div>`;
+const segs=(k,arr)=>`<div class="seg">${arr.map(a=>`<button data-a="${k}" data-v="${a[0]}" class="${String(E.spec.style[k])==a[0]?'on':''}">${a[1]}</button>`).join('')}</div>`;
+function drawPanel(){if(!E)return;const sp=E.spec,st=sp.style,pn=$('#pn'),top=pn.scrollTop;let h='';
+ if(E.tab=='sab'){h=`<div class="tp">${TPL.map((t,i)=>{const b=subBox(['asta','e','tare'],2,{...BASE,...t},.15,[]);return `<div class="tc${st.cap==t.cap&&st.color==t.color&&st.font==t.font?' on':''}" data-a="tpl" data-v="${i}"><b style="${b.css}">${b.html||'—'}</b><span>${t.n}</span></div>`}).join('')}</div><small style="display:block;margin-top:10px">Șablonul schimbă stilul subtitrărilor și al hook-ului. Le poți ajusta în taburile Hook și Subtitrări.</small>`}
+ else if(E.tab=='hook'){const hs=E.prep.idea.hooks||[];h=`<div class="chk"><input type="checkbox" data-a="hookon" ${st.hook?'checked':''}> Text hook pe ecran (primele 3 secunde)</div><div class="hks">${hs.map((x,i)=>`<button data-a="hookpick" data-v="${i}" class="${sp.hook==x?'on':''}">${esc(x)}</button>`).join('')}</div>
+  <label class="lbl">Sau scrie tu</label><input data-r="hooktxt" value="${esc(sp.hook)}" maxlength="80"><label class="lbl">Design</label>${segs('hookd',[['cutie','Cutie roșie'],['neon','Neon'],['galben','Text mare']])}<label class="lbl">Culoare</label>${dots()}`}
+ else if(E.tab=='sub'){h=`<div class="chk"><input type="checkbox" data-a="subson" ${st.subs?'checked':''}> Subtitrări automate</div><div class="cg">${STY.map(s=>`<div class="cx${st.cap==s[0]?' on':''}" data-a="cap" data-v="${s[0]}"><b>${s[1]}</b></div>`).join('')}</div>
+  <label class="lbl">Culoare</label>${dots()}<label class="lbl">Font</label><div class="fch">${FN.map(f=>`<button data-a="font" data-v="${f[0]}" class="${st.font==f[0]?'on':''}" style="font-family:'${(FNT[f[0]]||FNT.impl)[0]}'">${f[1]}</button>`).join('')}</div>
+  <label class="lbl">Poziție</label>${segs('pos',[['sus','Sus'],['mijloc','Mijloc'],['jos','Jos']])}<label class="lbl">Mărime</label>${segs('size',[['mic','Mic'],['normal','Normal'],['mare','Mare']])}
+  <label class="lbl">Litere</label>${segs('lit',[['model','Ca în model'],['maj','MAJ'],['norm','Normale']])}<label class="lbl">Cuvinte pe rând</label>${segs('wpl',[['auto','Auto'],['1','1'],['2','2'],['3','3'],['4','4']])}
+  <div class="chk"><input type="checkbox" data-a="kw" ${st.kw!==false?'checked':''}> Cuvinte cheie colorate</div><div class="chk"><input type="checkbox" data-a="fx" ${st.fx?'checked':''}> Bară de progres roșie</div>`}
+ else if(E.tab=='cadru'){const s=sceneAt(E.t),i=sp.scenes.indexOf(s),M={crop:'Plin',wide:'Larg',split:'Split'};
+  h=`<div class="sbar">${sp.scenes.map((x,j)=>`<div class="sn${x==s?' on':''}" data-a="scene" data-v="${j}"><b>${M[x.mode]}</b>${fs2(x.a-sp.a)}–${fs2(x.b-sp.a)}</div>`).join('')}</div>
+  <small>Scena de la cursor. Alege cadrul:</small><div class="seg" style="margin:6px 0 10px">${['crop','wide','split'].map(m=>`<button data-a="mode" data-v="${m}" class="${s.mode==m?'on':''}" ${m=='split'&&!s.fa?'disabled':''}>${M[m]}${m=='split'?' (2 oameni)':''}</button>`).join('')}</div>`;
+  if(s.mode=='crop')h+=`<label class="lbl" style="margin-top:4px">Poziție stânga ↔ dreapta</label><div class="row"><input type="range" min="0" max="100" value="${Math.round(cropCx(s,E.t)*100)}" data-r="mx"><button data-a="auto" style="flex:none">${s.mx!=null?'Auto':'Auto ✓'}</button></div>`;
+  h+=`<div class="row" style="margin-top:8px"><button data-a="cut">Împarte scena aici</button><button data-a="merge" ${i==0?'disabled':''}>Unește cu cea dinainte</button></div><div class="chk"><input type="checkbox" data-a="blur" ${st.blur?'checked':''}> Fundal blur la cadrul larg</div>
+  <small>Plin = ecran întreg pe om. Larg = tot cadrul pe mijloc. Split = doi oameni sus/jos. Dacă o scenă e greșită, împarte-o și schimbă cadrul.</small>`}
+ else if(E.tab=='broll'){const bl=E.prep.broll||[];h=bl.length?bl.map((s,i)=>{const it=sp.broll.find(b=>b.slot==i);return `<div class="br"><b>${fs2(s.at-sp.a)} · ${esc(s.q)}</b>${s.c.length?`<div class="cs">${s.c.map((c,j)=>`<img src="${esc(c.th)}" data-a="bpick" data-v="${i}_${j}" class="${it&&it.url==c.url?'on':''}">`).join('')}</div>`:'<small style="display:block">Nu am găsit imagini.</small>'}
+   ${it?`<div class="row"><button data-a="bdur" data-v="${i}_-1">− durată</button><button class="ghost" disabled>${(it.b-it.a).toFixed(1)} s</button><button data-a="bdur" data-v="${i}_1">+ durată</button><button data-a="bdel" data-v="${i}">Scoate</button></div>`:''}</div>`}).join(''):`<small>Nu sunt sugestii de B-roll pentru acest clip. B-roll-ul are nevoie de cheia Pexels (Setări) și de momente cu ceva concret de arătat.</small>`;
+  h+='<small style="display:block;margin-top:8px">Imaginea înlocuiește video-ul, dar vocea continuă. În previzualizare vezi doar o poză; în clipul final e video.</small>'}
+ else{h=`<div class="row"><div><small>Start</small><div class="row" style="margin-top:4px"><button data-a="tr" data-v="a_-1">−1s</button><button data-a="tr" data-v="a_1">+1s</button></div></div><div><small>Final</small><div class="row" style="margin-top:4px"><button data-a="tr" data-v="b_-1">−1s</button><button data-a="tr" data-v="b_1">+1s</button></div></div></div>
+  <div class="row" style="margin-top:10px"><button data-a="tr" data-v="a_cur">Începe de la cursor</button><button data-a="tr" data-v="b_cur">Termină la cursor</button></div><small style="display:block;margin-top:10px">Durată: ${(sp.b-sp.a).toFixed(1)} s. Capetele se potrivesc singure pe cuvinte. Poți extinde clipul cu aproximativ 6 s față de ce a ales AI-ul, în ambele părți.</small>`}
+ pn.innerHTML=h;pn.scrollTop=top}
+function snapA(t){const w=E.prep.words.reduce((m,x)=>Math.abs(x[1]-t)<Math.abs(m[1]-t)?x:m,E.prep.words[0]||[0,t,t]);return Math.abs(w[1]-t)<.8?Math.max(0,w[1]-.15):t}
+function snapB(t){const w=E.prep.words.reduce((m,x)=>Math.abs(x[2]-t)<Math.abs(m[2]-t)?x:m,E.prep.words[0]||[0,t,t]);return Math.abs(w[2]-t)<.8?w[2]+.25:t}
+function act(a,v,el){const sp=E.spec,st=sp.style,s=sceneAt(E.t);
+ if(a=='tpl'){Object.assign(st,TPL[+v])}else if(a=='color')st.color=v;else if(['hookd','pos','size','lit','wpl','font','cap'].includes(a))st[a]=v;
+ else if(a=='hookon')st.hook=el.checked;else if(a=='subson')st.subs=el.checked;else if(a=='kw')st.kw=el.checked;else if(a=='fx')st.fx=el.checked;else if(a=='blur')st.blur=el.checked;
+ else if(a=='hookpick')sp.hook=E.prep.idea.hooks[+v];
+ else if(a=='scene'){seekTo(sp.scenes[+v].a+.05)}
+ else if(a=='mode'){s.mode=v}else if(a=='auto'){delete s.mx}
+ else if(a=='cut'){const t=+E.t.toFixed(2);if(t-s.a<.6||s.b-t<.6)return toast('Mută cursorul mai în interiorul scenei');sp.scenes.splice(sp.scenes.indexOf(s)+1,0,{...s,a:t});s.b=t}
+ else if(a=='merge'){const i=sp.scenes.indexOf(s);if(i>0){sp.scenes[i-1].b=s.b;sp.scenes.splice(i,1)}}
+ else if(a=='bpick'){const[i,j]=v.split('_').map(Number),sl=E.prep.broll[i],c=sl.c[j],a0=clamp(sl.at,sp.a,sp.b-3);sp.broll=sp.broll.filter(b=>b.slot!=i);const it={slot:i,a:a0,b:Math.min(sp.b,a0+3),url:c.url,th:c.th};it.img=new Image();it.img.src=c.th;sp.broll.push(it);seekTo(a0+.3)}
+ else if(a=='bdur'){const[i,d]=v.split('_').map(Number),it=sp.broll.find(b=>b.slot==i);if(it)it.b=clamp(it.b+d,it.a+1,Math.min(sp.b,it.a+8))}
+ else if(a=='bdel')sp.broll=sp.broll.filter(b=>b.slot!=+v);
+ else if(a=='tr'){const[w,d]=v.split('_'),dur=E.prep.dur;let a0=sp.a,b0=sp.b;
+  if(w=='a')a0=d=='cur'?E.t:a0+ +d;else b0=d=='cur'?E.t:b0+ +d;a0=snapA(clamp(a0,0,dur));b0=snapB(clamp(b0,0,dur));if(b0-a0<5)return toast('Clipul trebuie să aibă minim 5 secunde');
+  sp.a=a0;sp.b=b0;setRange();if(V.currentTime<a0||V.currentTime>b0)V.currentTime=a0}
+ regroup();dirty();drawPanel()}
+$('#pn').addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(t&&E&&t.tagName!='INPUT')act(t.dataset.a,t.dataset.v,t)});
+$('#pn').addEventListener('change',e=>{const t=e.target;if(t.type=='checkbox'&&t.dataset.a)act(t.dataset.a,null,t)});
+$('#pn').addEventListener('input',e=>{const t=e.target,r=t.dataset.r;if(!r||!E)return;if(r=='mx'){sceneAt(E.t).mx=+t.value/100}else if(r=='hooktxt'){E.spec.hook=t.value}dirty()});
+async function publish(){if(!E)return;const sp=E.spec,P=E.prep;saveDraft();
+ const style={...sp.style,hook:sp.style.hook&&!!sp.hook,wpl:sp.style.wpl=='auto'?0:+sp.style.wpl};
+ const job={pid:E.pid,spec:{a:sp.a,b:sp.b,scenes:sp.scenes,words:P.words.filter(w=>w[1]>=sp.a-1&&w[2]<=sp.b+1),hook:sp.hook,keys:P.idea.keys||[],desc:P.idea.desc||'',title:P.idea.title,score:P.idea.score,style,broll:sp.broll.map(b=>({a:b.a,b:b.b,url:b.url}))}};
+ try{await startJob('render',job,P.idea.title,{aid:P.aid,k:P.idea.k});const pb=JSON.parse(L.pubs||'[]');pb.push(P.aid+'_'+P.idea.k);L.pubs=JSON.stringify(pb);L.style=JSON.stringify(styleOnly(sp.style));closeEd();toast('Se randează în fundal. Apare în Clipuri. Între timp alege altă idee.',5000)}
+ catch(e){toast(e.message,5500)}}
+renderSec&&0;
 if(location.hash.startsWith('#c=')){try{S=JSON.parse(atob(location.hash.slice(3).replace(/-/g,'+').replace(/_/g,'/')));L.k=JSON.stringify(S);history.replaceState(null,'',location.pathname);setTimeout(()=>toast('Conectat ✓ Cheile se încarcă automat'),400)}catch{}}
-check();if(!S.t)tab('set');else if(L.job)watch(L.job,+L.t0);
+check().then(()=>{if(S.t)loadIdeas(L.an)});if(!S.t)tab('set');renderJobs();pollJobs();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
