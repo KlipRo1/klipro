@@ -469,31 +469,39 @@ Transcript:
 def tr_text(a_=None, b_=None):
     if SG: return '\n'.join(f'[{int(a)}] {t}' for a, b, t in SG if (a_ is None or a_ <= a < b_))
     return '\n'.join(f"[{int(W[i][1])}] " + ' '.join(x[0] for x in W[i:i + 14]) for i in range(0, len(W), 14) if (a_ is None or a_ <= W[i][1] < b_))
+HOOKW = re.compile(r'\b(secret\w*|greșeal\w*|greșit\w*|nimeni|niciodat[ăa]|adev[ăa]r\w*|problem\w*|de ce|banii|bani|mili\w+|euro|lei|dolari|prost\w*|pericol\w*|incredibil|fals\w*|minciun\w*|trebuie)\b', re.I)
+def lscore(a, b):
+    sg = [x for x in SG if x[0] >= a - .3 and x[1] <= b + .3]
+    if not sg: return 0
+    txt = ' '.join(x[2] for x in sg); d = max(1, sg[-1][1] - sg[0][0]); rate = len(txt.split()) / d
+    gaps = sum(1 for p, q in zip(sg, sg[1:]) if q[0] - p[1] > 1.5)
+    s = 3 + min(2.5, max(0, rate - 1.6) * 1.6) + min(1.5, txt.count('?') * .5 + txt.count('!') * .4) + min(1.2, len(HOOKW.findall(txt)) * .3) + min(.8, len(re.findall(r'\d+', txt)) * .2) - gaps * .6
+    f = sg[0][2].split()
+    if f and nrm(f[0]) in OPW: s -= 1.5
+    return max(1, min(10, s))
+def local_ideas(n):
+    cand = []
+    for i, x in enumerate(SG):
+        for tgt in (LO + 8, (LO + HI) / 2):
+            e = None
+            for y in SG[i:]:
+                if y[1] - x[0] >= tgt: e = y[1]; break
+            if e and e - x[0] <= HI: cand.append((lscore(x[0], e), x[0], e))
+    cand.sort(reverse=True); out = []
+    for sc, a_, e in cand:
+        if any(min(e, o['end']) - max(a_, o['start']) > 0 for o in out): continue
+        t = SG[min(range(len(SG)), key=lambda j: abs(SG[j][0] - a_))][2].split()
+        out.append({'start': a_, 'end': e, 'score': round(sc, 1), 'title': ' '.join(t[:7]), 'hooks': [' '.join(t[:8])], 'why': 'ales local: ritm, întrebări, cifre', 'desc': '', 'keys': [], 'broll': []})
+        if len(out) >= n: break
+    return out
+def cand_tr(m): return '\n--\n'.join(tr_text(c['start'] - 15, c['end'] + 8) for c in local_ideas(m))
 def gen_ideas(n):
-    tot = W[-1][2]; ch = float(J.get('chunk_s', 2400)); order = ('nvidia', 'gemini')
-    try:
-        if tot <= ch * 1.8: return llm(iprompt(n, tr_text()), order)
-        k = int(np.ceil(tot / ch)); ov = 60.0; out = []; per = int(np.ceil(n / k)) + 1
-        print(f'episod lung ({tot / 60:.0f} min): {k} ferestre', flush=True)
-        for j in range(k):
-            tr = tr_text(j * ch - (ov if j else 0), (j + 1) * ch + ov)
-            if not tr.strip(): continue
-            try: out += llm(iprompt(per, tr), order)
-            except Exception as e: print('fereastra', j, 'esuata:', e, flush=True)
-        if not out: raise RuntimeError('toate ferestrele au esuat')
-        return out
-    except Exception as e1:
-        print('Qwen/Gemini au esuat, trec pe Groq pe ferestre:', e1, flush=True); L = []; wins = []; cur = []
-        for a_, b_, t_ in SG or [(w[1], w[2], w[0]) for w in W]:
-            if cur and a_ - cur[0][0] > 480: wins.append(cur); cur = []
-            cur.append((a_, b_, t_))
-        if cur: wins.append(cur)
-        for k_, wn in enumerate(wins):
-            try: L += llm(iprompt(3, '\n'.join(f'[{int(a_)}] {t_}' for a_, b_, t_ in wn)), ('groq',))
-            except Exception as e2: print('fereastra', k_, 'esuata:', e2, flush=True)
-            time.sleep(4)
-        if not L: fail('gemini', str(e1))
-        return L
+    # un singur apel AI: pe episoade lungi trimite doar ferestrele candidate alese local (mai putine apeluri, mai putine token-uri)
+    tot = W[-1][2]; lg = tot > float(J.get('chunk_s', 2400)) * 1.8
+    for od, tr in ((('nvidia', 'gemini'), cand_tr(n * 3) if lg else tr_text()), (('groq',), cand_tr(n * 2))):
+        try: return llm(iprompt(n, tr), od)
+        except Exception as e: print('llm esuat:', str(e)[:160], flush=True)
+    print('fara AI: selectie locala', flush=True); return local_ideas(n)
 def analyze():
     prog(3, 'Descarc audiul din YouTube'); T3 = time.time(); p = None
     for cl in CL + [None]:
