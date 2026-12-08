@@ -8,7 +8,7 @@ on:
 jobs:
   go:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 170
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -64,7 +64,7 @@ jobs:
           OWNER: ${{ github.repository_owner }}
           USE_COOKIES: '0'
         run: |
-          rm -rf out a.* c*.mp3 seg* low* c*.ass fg*.txt ck*.txt
+          rm -rf out auto a.* c*.mp3 seg* low* c*.ass fg*.txt ck*.txt
           python pipeline.py storage/jobs/${{ inputs.job }}.json storage/config.json storage/cookies.txt out || true
       - name: verifica 2
         id: r2
@@ -79,7 +79,7 @@ jobs:
           OWNER: ${{ github.repository_owner }}
           USE_COOKIES: '1'
         run: |
-          rm -rf out a.* c*.mp3 seg* low* c*.ass fg*.txt ck*.txt
+          rm -rf out auto a.* c*.mp3 seg* low* c*.ass fg*.txt ck*.txt
           python pipeline.py storage/jobs/${{ inputs.job }}.json storage/config.json storage/cookies.txt out || true
       - name: publish
         if: always()
@@ -90,7 +90,7 @@ jobs:
           J=${{ inputs.job }}
           mkdir -p storage/results
           cp out/result.json storage/results/$J.json 2>/dev/null || echo '{"ok":false,"code":"crash"}' > storage/results/$J.json
-          if [ -f out/kind.txt ]; then python3 store.py publish "$J" out; fi
+          if [ -f out/kind.txt ]; then python3 store.py publish "$J" out || echo '{"ok":false,"code":"store","msg":"nu am putut scrie in stocare"}' > storage/results/$J.json; fi
           cd storage && git config user.name bot && git config user.email bot@users.noreply.github.com
           git add -A && git commit -qm run || true
-          git pull -q --rebase && git push -q
+          for i in 1 2 3 4 5 6 7 8; do git pull -q --rebase && git push -q && break; sleep $((RANDOM % 8 + 2)); done
