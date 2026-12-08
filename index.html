@@ -206,9 +206,9 @@ async function qr(){if(!S.t)return toast('Salvează întâi conexiunea');const b
  try{await lib();const q=qrcode(0,'L');q.addData(link());q.make();b.innerHTML='<img alt="QR" src="'+q.createDataURL(5,2)+'"><small>Scanează cu camera iPhone-ului și apasă linkul. Codul conține tokenul, nu-l arăta nimănui.</small>'}
  catch{b.innerHTML='<small>Nu am putut genera codul QR. Deschide acest link pe telefon:</small><input readonly value="'+esc(link())+'" onclick="this.select()">'}}
 /* ---------- EDITOR ---------- */
-const CAPS={karaoke:{sz:62,mw:3,up:1},evid:{sz:62,mw:3,up:1},word:{sz:120,mw:1,up:1},clasic:{sz:64,mw:3,up:1},colorat:{sz:64,mw:3,up:1},neon:{sz:64,mw:3,up:1},cutie:{sz:60,mw:3,up:1},simplu:{sz:62,mw:1,up:0},fara:{sz:62,mw:3,up:0}};
+const CAPS={karaoke:{sz:62,mw:3,up:1},evid:{sz:62,mw:3,up:1},word:{sz:120,mw:1,up:1},clasic:{sz:64,mw:3,up:1},colorat:{sz:64,mw:3,up:1},neon:{sz:64,mw:3,up:1},cutie:{sz:60,mw:3,up:1},simplu:{sz:62,mw:1,up:0},fara:{sz:62,mw:3,up:0},sublin:{sz:62,mw:3,up:1},fantoma:{sz:62,mw:3,up:1},creste:{sz:62,mw:3,up:1},umbra:{sz:62,mw:3,up:1}};
 const FNT={impl:['Montserrat',1],montserrat:['Montserrat',1],poppins:['Poppins',1],anton:['Anton',1.1],bebas:['Bebas Neue',1.3],bangers:['Bangers',1.15],archivo:['Archivo Black',.95]};
-const STY=[['karaoke','Karaoke'],['evid','Evidențiat'],['word','Un cuvânt'],['clasic','Clasic'],['colorat','Colorat'],['neon','Neon'],['cutie','Cutie'],['simplu','Simplu'],['fara','Fără']];
+const STY=[['karaoke','Karaoke'],['evid','Evidențiat'],['word','Un cuvânt'],['clasic','Clasic'],['colorat','Colorat'],['neon','Neon'],['cutie','Cutie'],['simplu','Simplu'],['sublin','Subliniat'],['fantoma','Fantomă'],['creste','Crește'],['umbra','Umbră 3D'],['fara','Fără']];
 const COL=['#FFE600','#6EE76E','#E11D2E','#5DB7F2','#EC4899','#F0922F','#FFFFFF'];
 const FN=[['impl','Implicit'],['poppins','Poppins'],['anton','Anton'],['bebas','Bebas'],['bangers','Bangers'],['archivo','Archivo']];
 const TPL=[{n:'Clean',cap:'simplu',color:'#FFFFFF',font:'impl',pos:'jos',size:'normal',lit:'model',wpl:'auto',hookd:'cutie'},
@@ -216,17 +216,30 @@ const TPL=[{n:'Clean',cap:'simplu',color:'#FFFFFF',font:'impl',pos:'jos',size:'n
  {n:'Neon',cap:'neon',color:'#EC4899',font:'poppins',pos:'mijloc',size:'normal',lit:'maj',wpl:'auto',hookd:'neon'},
  {n:'Karaoke',cap:'karaoke',color:'#6EE76E',font:'impl',pos:'jos',size:'normal',lit:'maj',wpl:'auto',hookd:'cutie'},
  {n:'Roșu',cap:'colorat',color:'#E11D2E',font:'bebas',pos:'mijloc',size:'mare',lit:'maj',wpl:'auto',hookd:'galben'},
- {n:'Un cuvânt',cap:'word',color:'#FFE600',font:'bangers',pos:'mijloc',size:'normal',lit:'maj',wpl:'1',hookd:'neon'}];
-const BASE={blur:true,fx:true,subs:true,hook:true,kw:true};
+ {n:'Un cuvânt',cap:'word',color:'#FFE600',font:'bangers',pos:'mijloc',size:'normal',lit:'maj',wpl:'1',hookd:'neon'},
+ {n:'Fantomă',cap:'fantoma',color:'#FFFFFF',font:'poppins',pos:'jos',size:'normal',lit:'maj',wpl:'auto',hookd:'cutie'},
+ {n:'Cinema',cap:'sublin',color:'#FFE600',font:'poppins',pos:'jos',size:'normal',lit:'norm',wpl:'auto',hookd:'galben'},
+ {n:'Retro',cap:'umbra',color:'#E11D2E',font:'anton',pos:'mijloc',size:'mare',lit:'maj',wpl:'2',hookd:'galben'},
+ {n:'Crește',cap:'creste',color:'#6EE76E',font:'archivo',pos:'jos',size:'normal',lit:'maj',wpl:'auto',hookd:'cutie'},
+ {n:'Bold',cap:'clasic',color:'#FFFFFF',font:'archivo',pos:'mijloc',size:'mare',lit:'maj',wpl:'2',hookd:'galben',olw:'gros'},
+ {n:'Sport',cap:'evid',color:'#5DB7F2',font:'bebas',pos:'jos',size:'mare',lit:'maj',wpl:'auto',hookd:'neon'}];
+const TD={olw:'norm',olc:'#000000',dy:0,pop:true};
+const BASE={blur:true,fx:true,subs:true,hook:true,kw:true,olw:'norm',olc:'#000000',dy:0,pop:true};
+const OLC=['#000000','#FFFFFF','#E11D2E','#FFE600','#1D4ED8'];
 function capInfo(st){const c=CAPS[st.cap]||CAPS.clasic,f=FNT[st.font]||FNT.impl;return{c,f,up:st.lit=='maj'?true:st.lit=='norm'?false:!!c.up,mw:(+st.wpl)||c.mw,sz:c.sz*({mic:.85,mare:1.25}[st.size]||1)*f[1]}}
 function subBox(ws,act,st,px,keys){const ci=capInfo(st),n=st.cap,col=st.color,tx=w=>ci.up?w.toUpperCase():w,ks=(keys||[]).map(k=>k.toLowerCase());
  const isk=w=>st.kw!==false&&['evid','clasic','cutie'].includes(n)&&ks.includes(w.toLowerCase().replace(/[.,!?;:"]/g,''));
  let css=`font-family:'${ci.f[0]}',sans-serif;font-size:${(ci.sz*px).toFixed(1)}px;color:#fff;`;
- css+=n=='simplu'?`text-shadow:0 ${3*px}px ${6*px}px #000b;`:n=='neon'?`text-shadow:0 0 ${8*px}px ${col},0 0 ${18*px}px ${col};`:`-webkit-text-stroke:${(7*px).toFixed(1)}px #000;paint-order:stroke fill;`;
+ const OW={fara:0,sub:3.5,norm:7,gros:12}[st.olw||'norm']??7,OC=st.olc||'#000000';
+ css+=n=='simplu'?`text-shadow:0 ${3*px}px ${6*px}px #000b;`:n=='neon'?`text-shadow:0 0 ${8*px}px ${col},0 0 ${18*px}px ${col};`:n=='umbra'?`text-shadow:${7*px}px ${7*px}px 0 ${col};-webkit-text-stroke:${(OW*.6*px).toFixed(1)}px ${OC};paint-order:stroke fill;`:`-webkit-text-stroke:${(OW*px).toFixed(1)}px ${OC};paint-order:stroke fill;`;
  if(n=='colorat'||n=='word')css+=`color:${col};`;
  let h='';if(n=='fara')return{css,html:''};
  if(n=='word')h=tx(ws[act]||'');else if(n=='simplu')h=tx(ws[act]||'');
- else h=ws.map((w,i)=>{const a=i==act;let s=esc(tx(w));if(n=='karaoke')return a?`<span style="color:${col}">${s}</span>`:s;
+ else h=ws.map((w,i)=>{const a=i==act;let s=esc(tx(w));const pp=st.pop!==false?';display:inline-block;transform:scale(1.12)':'';
+  if(n=='karaoke')return a?`<span style="color:${col}${pp}">${s}</span>`:s;
+  if(n=='sublin')return a?`<span style="color:${col};text-decoration:underline;text-decoration-thickness:${3*px}px;text-underline-offset:${6*px}px${pp}">${s}</span>`:s;
+  if(n=='fantoma')return `<span style="opacity:${a?1:.4}">${s}</span>`;
+  if(n=='creste')return i>act?`<span style="visibility:hidden">${s}</span>`:a?`<span style="color:${col}">${s}</span>`:s;
   if(n=='evid')return a?`<span style="background:${col};-webkit-text-stroke:0;padding:0 ${6*px}px;border-radius:${6*px}px;color:#000">${s}</span>`:s;
   if(isk(w))return `<span style="color:${col}">${s}</span>`;return s}).join(' ');
  if(n=='cutie')h=`<span style="background:#000;padding:${4*px}px ${10*px}px;-webkit-text-stroke:0">${h}</span>`;
@@ -254,8 +267,8 @@ function regroup(){const sp=E.spec,ws=E.prep.words.filter(w=>w[1]>=sp.a-.15&&w[2
 function overlay(t){const sp=E.spec,st=sp.style,stg=$('#stg'),px=stg.clientWidth/1080,s=sceneAt(t),hk=$('#hkt'),sb=$('#sbt'),split=s.mode=='split';
  if(st.hook&&sp.hook&&t-sp.a<3.4&&t>=sp.a){const b=hkBox(sp.hook,st,px);hk.style.cssText=b.css+(split?'bottom:53%;top:auto;':'');hk.innerHTML=b.html;hk.style.display='block'}else hk.style.display='none';
  let g=null;if(st.subs&&st.cap!='fara')for(const q of E.groups){if(t>=q[0][1]&&t<=q[q.length-1][2]+.05){g=q;break}}
- if(!g){sb.style.display='none'}else{let act=0;g.forEach((w,i)=>{if(t>=w[1])act=i});const b=subBox(g.map(w=>w[0]),act,st,px,E.prep.idea.keys);const pos=split?'mijloc':st.pos;
-  sb.style.cssText=b.css+(pos=='sus'?`top:27%;`:pos=='mijloc'?`top:50%;transform:translateY(-50%);`:`bottom:33.3%;`);sb.innerHTML=b.html;sb.style.display='block'}
+ if(!g){sb.style.display='none'}else{let act=0;g.forEach((w,i)=>{if(t>=w[1])act=i});const b=subBox(g.map(w=>w[0]),act,st,px,E.prep.idea.keys);const pos=split?'mijloc':st.pos,dy=split?0:(+st.dy||0)*px;
+  sb.style.cssText=b.css+(pos=='sus'?`top:calc(27% - ${dy}px);`:pos=='mijloc'?`top:calc(50% - ${dy}px);transform:translateY(-50%);`:`bottom:calc(33.3% + ${dy}px);`);sb.innerHTML=b.html;sb.style.display='block'}
  $('#pbr').style.display=st.fx?'block':'none';$('#pbr').style.width=clamp((t-sp.a)/(sp.b-sp.a)*100,0,100)+'%'}
 function frame(){if(!E)return;const sp=E.spec;let t=V.currentTime;if(!V.paused&&t>=sp.b){V.pause();V.currentTime=sp.a;t=sp.a;$('#pp').textContent='▶'}
  E.t=t;draw(t);overlay(t);const sk=$('#sk');if(document.activeElement!==sk)sk.value=t;$('#tt').textContent=fs2(t-sp.a)+' / '+fs2(sp.b-sp.a);
@@ -276,11 +289,12 @@ let dt;function dirty(){clearTimeout(dt);dt=setTimeout(saveDraft,400)}
 function saveDraft(){if(E)L['d_'+E.pid]=JSON.stringify(E.spec,(k,v)=>k=='img'?undefined:v)}
 function closeEd(){if(E){cancelAnimationFrame(E.raf);clearTimeout(dt)}V.pause();if(V.src)URL.revokeObjectURL(V.src);V.removeAttribute('src');E=null;$('#ed').classList.remove('s');document.body.classList.remove('lock');renderIdeas()}
 function saveBack(){if(E){saveDraft();L.style=JSON.stringify(styleOnly(E.spec.style))}closeEd();toast('Salvat. Alege altă idee ↓')}
-const styleOnly=s=>({cap:s.cap,color:s.color,font:s.font,pos:s.pos,size:s.size,lit:s.lit,wpl:s.wpl,hookd:s.hookd});
+const styleOnly=s=>({cap:s.cap,color:s.color,font:s.font,pos:s.pos,size:s.size,lit:s.lit,wpl:s.wpl,hookd:s.hookd,olw:s.olw,olc:s.olc,dy:s.dy,pop:s.pop});
 const TABS=[['sab','Șabloane'],['hook','Hook'],['sub','Subtitrări'],['cadru','Cadru'],['broll','B-roll'],['taie','Tăiere']];
 function drawTabs(){$('#tabs').innerHTML=TABS.map(t=>`<button data-t="${t[0]}" class="${E.tab==t[0]?'on':''}">${t[1]}</button>`).join('')}
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){E.tab=b.dataset.t;drawTabs();drawPanel()}});
 const dots=()=>`<div class="dots">${COL.map(c=>`<div class="dot${E.spec.style.color.toUpperCase()==c?' on':''}" data-a="color" data-v="${c}" style="background:${c}"></div>`).join('')}</div>`;
+const dotsK=(k,arr)=>`<div class="dots">${arr.map(c=>`<div class="dot${String(E.spec.style[k]||'').toUpperCase()==c.toUpperCase()?' on':''}" data-a="${k}" data-v="${c}" style="background:${c}"></div>`).join('')}</div>`;
 const segs=(k,arr)=>`<div class="seg">${arr.map(a=>`<button data-a="${k}" data-v="${a[0]}" class="${String(E.spec.style[k])==a[0]?'on':''}">${a[1]}</button>`).join('')}</div>`;
 function drawPanel(){if(!E)return;const sp=E.spec,st=sp.style,pn=$('#pn'),top=pn.scrollTop;let h='';
  if(E.tab=='sab'){h=`<div class="tp">${TPL.map((t,i)=>{const b=subBox(['asta','e','tare'],2,{...BASE,...t},.15,[]);return `<div class="tc${st.cap==t.cap&&st.color==t.color&&st.font==t.font?' on':''}" data-a="tpl" data-v="${i}"><b style="${b.css}">${b.html||'—'}</b><span>${t.n}</span></div>`}).join('')}</div><small style="display:block;margin-top:10px">Șablonul schimbă stilul subtitrărilor și al hook-ului. Le poți ajusta în taburile Hook și Subtitrări.</small>`}
@@ -290,7 +304,9 @@ function drawPanel(){if(!E)return;const sp=E.spec,st=sp.style,pn=$('#pn'),top=pn
   <label class="lbl">Culoare</label>${dots()}<label class="lbl">Font</label><div class="fch">${FN.map(f=>`<button data-a="font" data-v="${f[0]}" class="${st.font==f[0]?'on':''}" style="font-family:'${(FNT[f[0]]||FNT.impl)[0]}'">${f[1]}</button>`).join('')}</div>
   <label class="lbl">Poziție</label>${segs('pos',[['sus','Sus'],['mijloc','Mijloc'],['jos','Jos']])}<label class="lbl">Mărime</label>${segs('size',[['mic','Mic'],['normal','Normal'],['mare','Mare']])}
   <label class="lbl">Litere</label>${segs('lit',[['model','Ca în model'],['maj','MAJ'],['norm','Normale']])}<label class="lbl">Cuvinte pe rând</label>${segs('wpl',[['auto','Auto'],['1','1'],['2','2'],['3','3'],['4','4']])}
-  <div class="chk"><input type="checkbox" data-a="kw" ${st.kw!==false?'checked':''}> Cuvinte cheie colorate</div><div class="chk"><input type="checkbox" data-a="fx" ${st.fx?'checked':''}> Bară de progres roșie</div>`}
+  <label class="lbl">Contur</label>${segs('olw',[['fara','Fără'],['sub','Subțire'],['norm','Normal'],['gros','Gros']])}<label class="lbl">Culoare contur</label>${dotsK('olc',OLC)}
+  <label class="lbl">Poziție fină (jos ↔ sus)</label><div class="row"><input type="range" min="-300" max="300" step="10" value="${st.dy||0}" data-r="dy"><button data-a="dy0" style="flex:none">Reset</button></div>
+  <div class="chk"><input type="checkbox" data-a="pop" ${st.pop!==false?'checked':''}> Animație „pop” pe cuvântul activ</div><div class="chk"><input type="checkbox" data-a="kw" ${st.kw!==false?'checked':''}> Cuvinte cheie colorate</div><div class="chk"><input type="checkbox" data-a="fx" ${st.fx?'checked':''}> Bară de progres roșie</div>`}
  else if(E.tab=='cadru'){const s=sceneAt(E.t),i=sp.scenes.indexOf(s),M={crop:'Plin',wide:'Larg',split:'Split'};
   h=`<div class="sbar">${sp.scenes.map((x,j)=>`<div class="sn${x==s?' on':''}" data-a="scene" data-v="${j}"><b>${M[x.mode]}</b>${fs2(x.a-sp.a)}–${fs2(x.b-sp.a)}</div>`).join('')}</div>
   <small>Scena de la cursor. Alege cadrul:</small><div class="seg" style="margin:6px 0 10px">${['crop','wide','split'].map(m=>`<button data-a="mode" data-v="${m}" class="${s.mode==m?'on':''}" ${m=='split'&&!s.fa?'disabled':''}>${M[m]}${m=='split'?' (2 oameni)':''}</button>`).join('')}</div>`;
@@ -306,7 +322,7 @@ function drawPanel(){if(!E)return;const sp=E.spec,st=sp.style,pn=$('#pn'),top=pn
 function snapA(t){const w=E.prep.words.reduce((m,x)=>Math.abs(x[1]-t)<Math.abs(m[1]-t)?x:m,E.prep.words[0]||[0,t,t]);return Math.abs(w[1]-t)<.8?Math.max(0,w[1]-.15):t}
 function snapB(t){const w=E.prep.words.reduce((m,x)=>Math.abs(x[2]-t)<Math.abs(m[2]-t)?x:m,E.prep.words[0]||[0,t,t]);return Math.abs(w[2]-t)<.8?w[2]+.25:t}
 function act(a,v,el){const sp=E.spec,st=sp.style,s=sceneAt(E.t);
- if(a=='tpl'){Object.assign(st,TPL[+v])}else if(a=='color')st.color=v;else if(['hookd','pos','size','lit','wpl','font','cap'].includes(a))st[a]=v;
+ if(a=='tpl'){Object.assign(st,TD,TPL[+v])}else if(a=='dy0')st.dy=0;else if(a=='pop')st.pop=el.checked;else if(a=='color')st.color=v;else if(['hookd','pos','size','lit','wpl','font','cap','olw','olc'].includes(a))st[a]=v;
  else if(a=='hookon')st.hook=el.checked;else if(a=='subson')st.subs=el.checked;else if(a=='kw')st.kw=el.checked;else if(a=='fx')st.fx=el.checked;else if(a=='blur')st.blur=el.checked;
  else if(a=='hookpick')sp.hook=E.prep.idea.hooks[+v];
  else if(a=='scene'){seekTo(sp.scenes[+v].a+.05)}
@@ -322,7 +338,7 @@ function act(a,v,el){const sp=E.spec,st=sp.style,s=sceneAt(E.t);
  regroup();dirty();drawPanel()}
 $('#pn').addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(t&&E&&t.tagName!='INPUT')act(t.dataset.a,t.dataset.v,t)});
 $('#pn').addEventListener('change',e=>{const t=e.target;if(t.type=='checkbox'&&t.dataset.a)act(t.dataset.a,null,t)});
-$('#pn').addEventListener('input',e=>{const t=e.target,r=t.dataset.r;if(!r||!E)return;if(r=='mx'){sceneAt(E.t).mx=+t.value/100}else if(r=='hooktxt'){E.spec.hook=t.value}dirty()});
+$('#pn').addEventListener('input',e=>{const t=e.target,r=t.dataset.r;if(!r||!E)return;if(r=='mx'){sceneAt(E.t).mx=+t.value/100}else if(r=='hooktxt'){E.spec.hook=t.value}else if(r=='dy'){E.spec.style.dy=+t.value}dirty()});
 async function publish(){if(!E)return;const sp=E.spec,P=E.prep;saveDraft();
  const style={...sp.style,hook:sp.style.hook&&!!sp.hook,wpl:sp.style.wpl=='auto'?0:+sp.style.wpl};
  const job={pid:E.pid,spec:{a:sp.a,b:sp.b,scenes:sp.scenes,words:P.words.filter(w=>w[1]>=sp.a-1&&w[2]<=sp.b+1),hook:sp.hook,keys:P.idea.keys||[],desc:P.idea.desc||'',title:P.idea.title,score:P.idea.score,style,broll:sp.broll.map(b=>({a:b.a,b:b.b,url:b.url}))}};
