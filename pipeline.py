@@ -12,14 +12,16 @@ os.makedirs(OUT, exist_ok=True)
 T0 = time.time(); TM = {}
 def mark(k, t): TM[k] = round(time.time() - t)
 JOB = os.path.basename(JF)[:-5]
-def prog(p, t):
+def prog(p, t, **ex):
     print(f'[{p}%] {t}', flush=True)
     try:
         u = f"https://api.github.com/repos/{os.environ.get('OWNER')}/klipro-storage/contents/progress/{JOB}.json"; h = {'Authorization': 'Bearer ' + os.environ.get('STORAGE_TOKEN', '')}
         g = requests.get(u, headers=h, timeout=20); sha = g.json().get('sha') if g.ok else None
-        requests.put(u, headers=h, json={'message': 'p', 'content': base64.b64encode(json.dumps({'pct': p, 'text': t}).encode()).decode(), 'sha': sha}, timeout=20)
+        requests.put(u, headers=h, json={'message': 'p', 'content': base64.b64encode(json.dumps({'pct': p, 'text': t, **ex}).encode()).decode(), 'sha': sha}, timeout=20)
     except Exception as e: print('prog', e)
+SOFT = False
 def fail(code, msg=''):
+    if SOFT: raise RuntimeError(f'{code}: {str(msg)[-200:]}')
     json.dump({'ok': False, 'code': code, 'msg': str(msg)[-300:]}, open(OUT + '/result.json', 'w')); sys.exit(1)
 YU = None; PNET = None
 
@@ -528,7 +530,34 @@ def analyze():
         ideas.append({'k': k, 'start': round(c['start'], 2), 'end': round(c['end'], 2), 'dur': round(c['end'] - c['start']), 'score': round(float(c.get('score') or 0), 1), 'title': str(c.get('title') or hooks[0])[:90],
                       'hooks': hooks, 'why': str(c.get('why') or c.get('reason') or '')[:200], 'desc': str(c.get('desc') or '')[:300], 'keys': [x for x in (c.get('keys') or []) if isinstance(x, str)][:10], 'broll': br, 'text': txt[:240], 'words': words})
     json.dump({'v': 1, 'url': URL, 'title': title, 'dur': round(W[-1][2]), 'ideas': ideas}, open(OUT + '/ideas.json', 'w'), ensure_ascii=False)
-    open(OUT + '/dest.txt', 'w').write(JOB); done_ok({'n': len(ideas)}, 'ideas')
+    open(OUT + '/dest.txt', 'w').write(JOB); auto = bool(J.get('auto')); done_ok({'n': len(ideas), 'auto': auto}, 'ideas')
+    if auto: auto_prepare(ideas)
+
+def pub(d):
+    r = sp.run(['python3', 'store.py', 'publish', open(d + '/dest.txt').read().strip(), d], capture_output=True, text=True)
+    print((r.stdout + r.stderr)[-300:], flush=True); return r.returncode == 0
+
+def auto_prepare(ideas):
+    global SOFT
+    n = len(ideas); T = time.time()
+    prog(36, 'Salvez ideile'); ok_ = False
+    for _ in range(3):
+        if pub(OUT): ok_ = True; break
+        time.sleep(5)
+    if not ok_: return  # lasa publicarea normala din workflow sa incerce din nou
+    os.remove(OUT + '/kind.txt')  # deja publicat; workflow-ul nu mai republica
+    ready = 0; prog(40, 'Idei salvate. Pregătesc momentele…', ideas=1, ready=0); SOFT = True
+    for i, idea in enumerate(ideas):
+        if time.time() - T > 110 * 60: print('timp depasit, opresc pregatirea automata', flush=True); break
+        od = f'auto/{i}'; shutil.rmtree(od, ignore_errors=True)
+        for z in glob.glob('seg0.*') + glob.glob('low_seg0.*'): os.remove(z)
+        def pg(p, t, i=i): prog(int(40 + (i + p / 100) / n * 58), f'{i + 1}/{n}: {t}', ideas=1, ready=ready)
+        try:
+            prepare_one(idea, od, f'{JOB}_{i}', JOB, pg, True)
+            if pub(od): ready += 1
+        except Exception as e: print('ideea', i, 'nu s-a pregatit:', e, flush=True)
+        shutil.rmtree(od, ignore_errors=True); prog(int(40 + (i + 1) / n * 58), f'{i + 1}/{n} gata', ideas=1, ready=ready)
+    SOFT = False; prog(99, 'Gata', ideas=1, ready=ready)
 
 # ======================= 2. PREGATIRE: o idee -> proxy + master + scene =======================
 def pexels(q):
@@ -556,17 +585,21 @@ def thin(pts, step=0.5):
 def smooth(v, k=5):
     v = np.array(v, float)
     return np.convolve(np.pad(v, k // 2, mode='edge'), np.ones(k) / k, mode='valid') if len(v) >= 3 else v
-def prepare():
-    idea = J['idea']; s0 = max(0.0, idea['start'] - 6); e0 = idea['end'] + 6
-    prog(5, 'Descarc momentul din YouTube'); T3 = time.time(); dl_segment(s0, e0); mark('descarcare', T3)
+MODELS = False
+def prepare_one(idea, out, pid, aid, pg=None, auto=False):
+    global MODELS
+    prog_ = pg or prog; os.makedirs(out, exist_ok=True)
+    s0 = max(0.0, idea['start'] - 6); e0 = idea['end'] + 6
+    prog_(5, 'Descarc momentul din YouTube'); T3 = time.time(); dl_segment(s0, e0); mark('descarcare', T3)
     w, h, fps, dur = probe('seg0.mp4'); cw = min(w, int(h * 9 / 16) // 2 * 2)
-    prog(35, 'Fac previzualizarea pentru editor')
-    sp.run(['ffmpeg', '-y', '-v', 'error', '-i', 'seg0.mp4', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-maxrate', '6M', '-bufsize', '12M', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', f'{OUT}/master.mp4'], check=True)
+    prog_(35, 'Fac previzualizarea pentru editor')
+    sp.run(['ffmpeg', '-y', '-v', 'error', '-i', 'seg0.mp4', '-c:v', 'libx264', '-preset', 'veryfast', *(['-crf', '25', '-maxrate', '4M', '-bufsize', '8M'] if auto else ['-crf', '23', '-maxrate', '6M', '-bufsize', '12M']), '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', f'{out}/master.mp4'], check=True)
     ph = min(540, h) // 2 * 2
-    sp.run(['ffmpeg', '-y', '-v', 'error', '-i', f'{OUT}/master.mp4', '-vf', f'scale=-2:{ph}', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28', '-g', '15', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '80k', '-movflags', '+faststart', f'{OUT}/proxy.mp4'], check=True)
-    prog(55, 'Detectez scenele și oamenii'); T4 = time.time(); load_models()
+    sp.run(['ffmpeg', '-y', '-v', 'error', '-i', f'{out}/master.mp4', '-vf', f'scale=-2:{ph}', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28', '-g', '15', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '80k', '-movflags', '+faststart', f'{out}/proxy.mp4'], check=True)
+    prog_(55, 'Detectez scenele și oamenii'); T4 = time.time()
+    if not MODELS: load_models(); MODELS = True
     from concurrent.futures import ThreadPoolExecutor
-    f = f'{OUT}/master.mp4'; J.setdefault('layout', 'auto'); a0 = 0.0; b0 = dur
+    f = f'{out}/master.mp4'; J.setdefault('layout', 'auto'); a0 = 0.0; b0 = dur
     with ThreadPoolExecutor(2) as ex_: fsh_ = ex_.submit(shots, f, a0, b0 - a0); smp = faces_for(f, a0, b0 - a0, w, h); sh_ = fsh_.result()
     cuts = [x for x in sh_ if x - a0 >= 0.6 and b0 - x >= 0.6]; ed = [a0]
     for x in cuts:
@@ -596,11 +629,15 @@ def prepare():
         cx0 = float(np.median([v for _, v in tr])) if tr else 0.5
         scenes.append({'a': round(x, 2), 'b': round(y, 2), 'mode': mode, 'n': int(np.median([len(q) for q in S_])) if S_ else 0, 'cx': round(cx0, 4), 'tr': thin(tr), 'fa': fa, 'tr2': [thin(tr2[0]), thin(tr2[1])] if fa else None})
         print(f'scena [{x:.1f}-{y:.1f}s] oameni={scenes[-1]["n"]} -> {mode}', flush=True)
-    mark('analiza', T4); prog(85, 'Caut imagini B-roll'); br = []
+    mark('analiza', T4); prog_(85, 'Caut imagini B-roll'); br = []
     for b in idea.get('broll', []): br.append({'at': round(b['at'] - s0, 1), 'q': b['q'], 'c': pexels(b['q'])})
-    json.dump({'v': 1, 'pid': JOB, 'aid': J.get('aid'), 'idea': {k: idea[k] for k in idea if k != 'words'}, 'w': w, 'h': h, 'fps': fps, 'dur': round(dur, 2), 't0': round(s0, 2), 'cw': cw,
-               'a': round(idea['start'] - s0, 2), 'b': round(idea['end'] - s0, 2), 'words': [[x[0], round(x[1] - s0, 2), round(x[2] - s0, 2)] for x in idea['words']], 'scenes': scenes, 'broll': br, 'src_h': h}, open(OUT + '/prep.json', 'w'), ensure_ascii=False)
-    open(OUT + '/dest.txt', 'w').write(JOB); done_ok({}, 'prep')
+    json.dump({'v': 1, 'pid': pid, 'aid': aid, 'idea': {k: idea[k] for k in idea if k != 'words'}, 'w': w, 'h': h, 'fps': fps, 'dur': round(dur, 2), 't0': round(s0, 2), 'cw': cw,
+               'a': round(idea['start'] - s0, 2), 'b': round(idea['end'] - s0, 2), 'words': [[x[0], round(x[1] - s0, 2), round(x[2] - s0, 2)] for x in idea['words']], 'scenes': scenes, 'broll': br, 'src_h': h}, open(out + '/prep.json', 'w'), ensure_ascii=False)
+    open(out + '/dest.txt', 'w').write(pid); open(out + '/kind.txt', 'w').write('prep')
+
+def prepare():
+    prepare_one(J['idea'], OUT, JOB, J.get('aid'))
+    done_ok({}, 'prep')
 
 # ======================= 3. RANDARE: clipul din editor =======================
 def render():

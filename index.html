@@ -100,17 +100,21 @@ header{max-width:900px;margin:auto;padding:calc(14px + env(safe-area-inset-top))
 .tcd{flex:none;width:104px;height:84px;border-radius:16px;background:#1a1a1e center/cover;border:2px solid #2a2a30;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:8px 4px 6px;text-align:center;position:relative;cursor:pointer}.tcd b{display:block;line-height:1.1;margin:auto 0}.tcd span{font-size:12px;color:#bbb}.tcd.on{border-color:#e11d2e}
 .tcd.big{width:112px;height:150px;justify-content:flex-end}.tcd.on:after{content:'✓';position:absolute;top:5px;right:5px;width:20px;height:20px;border-radius:50%;background:#e11d2e;font-size:12px;line-height:20px;color:#fff}
 .modes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}.modes button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 4px;border-radius:16px;background:#17171a;border:1.5px solid #2a2a30;color:#ddd}.modes button.on{border-color:#e11d2e;color:#ff4d5a;background:#2a0f13}.modes svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7}
+.job .top b{font-size:15px;line-height:1.3;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.job .top span{white-space:nowrap;flex:none}.job .x{margin-left:8px;background:none;color:#fff;opacity:.7;font-size:20px;padding:0 4px;line-height:1}
+.pr{display:flex;align-items:center;gap:12px;background:#121214;border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:10px}.pr>div{flex:1;min-width:0}.pr b{display:block;font-size:15px;line-height:1.3}.pr small{color:var(--mut)}.pr button{flex:none;padding:11px 16px;border-radius:12px;background:var(--r);color:#fff;font-size:14px}.pr button.sec{background:var(--card2);color:var(--ink)}
+.dock{gap:2px}.dock button{padding:8px 14px!important}
 </style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Bangers&family=Bebas+Neue&family=Montserrat:wght@800&family=Poppins:wght@700&display=swap"></head><body>
 <header><div class="brand"><img src="icon-192.png" alt=""><b>KLIP<i>RO</i></b></div><div id="ht"></div><div id="hs" class="st"></div></header><main>
 <section id="ideas"><div id="warn" class="warn" hidden>Mai lipsesc cheile API. <a href="#" onclick="tab('set');return false">Deschide Setări</a></div>
-<div class="card hero" id="act" hidden><h3>Activitate</h3><div id="jobs"></div></div>
+<div class="card hero act" hidden><h3>Activitate</h3><div class="jobs"></div></div>
 <div class="card lk"><svg class="lki" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><h2>Pune link</h2><p class="m">Lipește link-ul YouTube pentru analiză AI</p>
 <div class="url"><input id="u" type="url" placeholder="https://youtube.com/…"><button onclick="paste()">Lipește</button></div>
 <details class="adv"><summary>Opțiuni campanie</summary><label class="lbl">Regulile campaniei (opțional)</label><textarea id="ru" rows="2" placeholder="Ex: fără înjurături, fără branduri, fără politică"></textarea>
 <div class="row"><div><label class="lbl">Câte idei</label><div class="seg" data-k="n"><button data-v="6">6</button><button data-v="10" class="on">10</button><button data-v="15">15</button></div></div>
-<div><label class="lbl">Durată</label><div class="seg" data-k="len"><button data-v="20-40">20-40</button><button data-v="30-60" class="on">30-60</button><button data-v="45-90">45-90</button></div></div></div></details>
+<div><label class="lbl">Pregătire</label><div class="seg" data-k="auto"><button data-v="1" class="on">Toate odată</button><button data-v="0">Pe rând</button></div></div><div><label class="lbl">Durată</label><div class="seg" data-k="len"><button data-v="20-40">20-40</button><button data-v="30-60" class="on">30-60</button><button data-v="45-90">45-90</button></div></div></div></details>
 <button class="p" id="gb" onclick="findIdeas()">Găsește momentele</button></div>
 <div id="anl"></div><div id="idl"></div></section>
+<section id="edt" hidden><div class="card hero act" hidden><h3>Activitate</h3><div class="jobs"></div></div><div class="card"><h3>Proiecte de editat</h3><small>Momentele pregătite apar aici. Apasă Deschide și editezi.</small><div id="edl" style="margin-top:12px"></div></div></section>
 <section id="stor" hidden><div class="card"><h3>Clipuri gata</h3><small>Se șterg automat după 48 de ore.</small><div class="row" style="margin-top:12px"><button class="ghost" onclick="clr('all')">Șterge clipurile</button><button class="ghost" onclick="clr('work')">Șterge ideile și sursele</button></div></div><div id="list" class="vgrid"></div></section>
 <section id="set" hidden><div class="card"><h3>Conectare GitHub</h3><label class="lbl">Utilizator</label><div class="fi"><input id="s_o" autocapitalize="off"><svg viewBox="0 0 24 24"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.1-1.250-.3-2.500-1-3.500.3-1.150.3-2.350 0-3.500 0 0-1 0-3 1.500-2.600-.5-5.400-.5-8 0C6 2 5 2 5 2c-.3 1.150-.3 2.350 0 3.500A5.400 5.400 0 0 0 4 9c0 3.500 3 5.500 6 5.500-.4.500-.7 1.100-.9 1.700-.2.600-.2 1.200-.1 1.800v4"/><path d="M9 18c-4.500 2-5-2-7-2"/></svg></div>
 <label class="lbl">Token</label><div class="fi"><input id="s_t" type="password"><button onclick="eye()" aria-label="Arată tokenul"><svg viewBox="0 0 24 24"><path d="M3 12s3.500-6 9-6 9 6 9 6-3.500 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.500"/></svg></button></div>
@@ -127,10 +131,10 @@ header{max-width:900px;margin:auto;padding:calc(14px + env(safe-area-inset-top))
 <div id="tl"><div id="tlw"><div id="tlc"></div></div><div class="ph2"></div><div class="tlb"><span>Text (Hook)</span><span style="height:46px">V1 (Video)</span><span>V2 (B-roll)</span><span style="height:36px">A1 (Audio)</span></div></div>
 <div id="pn"></div><div class="tools" id="tabs"></div></div>
 <div id="toast"></div>
-<nav class="dock"><button class="on" onclick="tab('ideas')"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>Idei</button><button onclick="tab('stor')"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M10 9l5 3-5 3z"/></svg>Clipuri</button><button onclick="tab('set')"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Setări</button></nav>
+<nav class="dock"><button class="on" onclick="tab('ideas')"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>Idei</button><button onclick="tab('edt')"><svg viewBox="0 0 24 24"><circle cx="6" cy="7" r="3"/><circle cx="6" cy="17" r="3"/><path d="M8.5 8.5L20 19M8.5 15.5L20 5"/></svg>Editor</button><button onclick="tab('stor')"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M10 9l5 3-5 3z"/></svg>Clipuri</button><button onclick="tab('set')"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Setări</button></nav>
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],L=localStorage;
-let S=JSON.parse(L.k||'{}'),CFG={},HAS={},PRE={},ED=new Set(),O={n:'10',len:'30-60'},JOBS=JSON.parse(L.jobs||'[]').filter(j=>Date.now()-j.t0<6*36e5),IX={runs:[],work:[]},AN=null,E=null;
+let S=JSON.parse(L.k||'{}'),CFG={},HAS={},PRE={},ED=new Set(),O={n:'10',len:'30-60',auto:'1'},JOBS=JSON.parse(L.jobs||'[]').filter(j=>Date.now()-j.t0<6*36e5),IX={runs:[],work:[]},AN=null,E=null;
 const api=(p,o={})=>fetch('https://api.github.com'+p,{...o,headers:{Authorization:'Bearer '+S.t,Accept:'application/vnd.github+json',...o.headers}});
 const R=()=>`/repos/${S.o}/${S.v}`,esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const b64=s=>btoa(unescape(encodeURIComponent(s))),fmt=ms=>{ms=Math.floor(ms/1000);return Math.floor(ms/60)+':'+String(ms%60).padStart(2,'0')},sleep=ms=>new Promise(r=>setTimeout(r,ms)),fs2=t=>{t=Math.max(0,t);return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')};
@@ -144,11 +148,11 @@ function putf(p,t){return queue(async()=>{const u=`${R()}/contents/${p}`;let las
  throw new Error(explain(last.status,p))})}
 async function get(p){const r=await api(`${R()}/contents/${p}`);return r.ok?decodeURIComponent(escape(atob((await r.json()).content.replace(/\n/g,'')))):null}
 const loadCfg=async()=>JSON.parse(await get('config.json')||'{}');
-function tab(n){['ideas','stor','set'].forEach((x,i)=>{$('#'+x).hidden=x!=n;$$('.dock button')[i].classList.toggle('on',x==n)});$('#ht').textContent={ideas:'',stor:'Clipuri',set:'Setări'}[n];scrollTo(0,0);if(n=='stor')load();if(n=='set')check()}
-document.addEventListener('click',e=>{const b=e.target.closest('#ideas .seg button');if(!b)return;const k=b.parentElement.dataset.k;O[k]=b.dataset.v;[...b.parentElement.children].forEach(x=>x.classList.toggle('on',x==b))});
+function tab(n){['ideas','edt','stor','set'].forEach((x,i)=>{$('#'+x).hidden=x!=n;$$('.dock button')[i].classList.toggle('on',x==n)});$('#ht').textContent={ideas:'',edt:'Editor',stor:'Clipuri',set:'Setări'}[n];L.tb=n;scrollTo(0,0);if(n=='stor')load();if(n=='set')check();if(n=='edt'){refreshIndex().then(renderEdt)}}
+window.addEventListener('resize',()=>{if(E){E.okey=null;E.redraw=1}});document.addEventListener('click',e=>{const b=e.target.closest('#ideas .seg button');if(!b)return;const k=b.parentElement.dataset.k;O[k]=b.dataset.v;[...b.parentElement.children].forEach(x=>x.classList.toggle('on',x==b))});
 function setSeg(k,v){O[k]=String(v);const sg=$(`#ideas .seg[data-k=${k}]`);if(sg)[...sg.children].forEach(x=>x.classList.toggle('on',x.dataset.v==String(v)))}
 async function paste(){try{$('#u').value=(await navigator.clipboard.readText()).trim()}catch{toast('Lipește linkul manual')}}
-const ER={cookies:'YouTube a blocat descărcarea. Încearcă din nou peste câteva minute sau adaugă cookies în Setări → Avansat.',download:'Descărcarea a eșuat. Încearcă din nou peste câteva minute.',groq:'Eroare Groq (cheie sau limită).',gemini:'Toți furnizorii AI au eșuat (limită sau cheie). Încearcă mai târziu sau adaugă cheia NVIDIA.',crash:'Procesarea a picat. Verifică Actions în GitHub.',render:'Randarea a eșuat.',master:'Sursa nu mai există (au trecut 48 h). Deschide ideea din nou din Idei.'};
+const ER={cookies:'YouTube a blocat descărcarea. Încearcă din nou peste câteva minute sau adaugă cookies în Setări → Avansat.',download:'Descărcarea a eșuat. Încearcă din nou peste câteva minute.',groq:'Eroare Groq (cheie sau limită).',gemini:'Toți furnizorii AI au eșuat (limită sau cheie). Încearcă mai târziu sau adaugă cheia NVIDIA.',crash:'Procesarea a picat. Verifică Actions în GitHub.',store:'Nu am putut scrie în stocare (alt job scria în același timp). Încearcă din nou.',render:'Randarea a eșuat.',master:'Sursa nu mai există (au trecut 48 h). Deschide ideea din nou din Idei.'};
 /* ---------- joburi (analiza / pregatire / randare) ---------- */
 const saveJobs=()=>{L.jobs=JSON.stringify(JOBS.slice(-12))};
 async function startJob(kind,job,label,extra={}){
@@ -160,20 +164,25 @@ async function startJob(kind,job,label,extra={}){
    else if(c.name!='clip')hint='clip.yml e greșit (nume găsit: '+c.name+'). Lipește din nou conținutul corect.';else hint=m||hint}}
   throw new Error(hint)}
  JOBS.push({id,kind,label,t0:Date.now(),pct:2,text:'În coadă la GitHub…',...extra});saveJobs();renderJobs();renderIdeas();return id}
-function renderJobs(){const a=JOBS.filter(j=>!j.dismissed);$('#act').hidden=!a.length;
- $('#jobs').innerHTML=a.map(j=>`<div class="job"><div class="top"><b>${{analyze:'Caut momente',prepare:'Pregătesc editorul',render:'Randez clipul'}[j.kind]}: ${esc(j.label).slice(0,40)}</b><span>${j.err?'✗':j.pct+'%'} · ${fmt(Date.now()-j.t0)}</span></div>${j.err?`<small>${esc(j.err)}</small> <button class="lnk" style="color:#fff" onclick="dismiss('${j.id}')">Închide</button>`:`<div class="bar"><i style="width:${j.pct}%"></i></div><small>${esc(j.text)}</small>`}</div>`).join('')}
-function dismiss(id){const j=JOBS.find(x=>x.id==id);if(j)j.dismissed=true;saveJobs();renderJobs();renderIdeas()}
+const JK={analyze:'Caut momente',prepare:'Pregătesc editorul',render:'Randez clipul'};
+function renderJobs(){const a=JOBS.filter(j=>!j.dismissed);const h=a.map(j=>`<div class="job"><div class="top"><b>${JK[j.kind]}: ${esc(j.label).slice(0,40)}</b><span>${j.err?'✗':j.pct+'%'}${j.err?'':' · <i class="jt" data-t0="'+j.t0+'" style="font-style:normal">'+fmt(Date.now()-j.t0)+'</i>'}</span>${j.err?'':`<button class="x" onclick="dismiss('${j.id}')" aria-label="Scoate din listă">×</button>`}</div>${j.err?`<small>${esc(j.err)}</small> <button class="lnk" style="color:#fff" onclick="dismiss('${j.id}')">Închide</button>`:`<div class="bar"><i style="width:${j.pct}%"></i></div><small>${esc(j.text)}</small>`}</div>`).join('');
+ if(h===renderJobs.h)return;renderJobs.h=h;$$('.act').forEach(e=>{e.hidden=!a.length});$$('.jobs').forEach(e=>{e.innerHTML=h})}
+function dismiss(id){const j=JOBS.find(x=>x.id==id);if(j){j.dismissed=true;if(!j.done)j.done=true}saveJobs();renderJobs();renderIdeas()}
 let polling=false;
-async function pollJobs(){if(polling||!S.t)return;polling=true;try{const act=JOBS.filter(j=>!j.done);if(!act.length)return;let runs=[];try{const r=await api(`/repos/${S.o}/${S.p}/actions/runs?event=workflow_dispatch&per_page=20`);runs=(await r.json()).workflow_runs||[]}catch{}
- for(const j of act){try{const x=await get(`results/${j.id}.json`);if(x){await finishJob(j,JSON.parse(x));continue}
-  const p=await get(`progress/${j.id}.json`);if(p){const q=JSON.parse(p);j.pct=q.pct;j.text=q.text}else{const w=runs.find(q=>q.display_title==j.id);if(w&&w.status=='in_progress')j.text='Pregătesc serverul (instalări)…';
-   if(w&&w.status=='completed'&&w.conclusion!='success'){j.done=true;j.err='Procesarea a picat. Vezi eroarea în GitHub → Actions.'}}}catch(e){}}
- saveJobs();renderJobs();renderIdeas()}finally{polling=false}}
-setInterval(pollJobs,5000);setInterval(()=>{if(JOBS.some(j=>!j.dismissed))renderJobs()},1000);
+async function pollJobs(){if(polling||!S.t||document.hidden)return;polling=true;try{const act=JOBS.filter(j=>!j.done);if(!act.length)return;let runs=[];try{const r=await api(`/repos/${S.o}/${S.p}/actions/runs?event=workflow_dispatch&per_page=30`);if(r.ok)runs=(await r.json()).workflow_runs||[]}catch{}
+ let idx=0;
+ for(const j of act){try{const w=runs.find(q=>q.display_title==j.id),fin=w&&w.status=='completed';
+  if(fin||!w||Date.now()-j.t0>20*6e4&&!j.rc){const x=await get(`results/${j.id}.json`);if(x){await finishJob(j,JSON.parse(x));continue}}
+  if(!fin){const p=await get(`progress/${j.id}.json`);if(p){const q=JSON.parse(p);j.pct=q.pct;j.text=q.text;if(q.ideas&&j.kind=='analyze'&&!j.ld){j.ld=1;await loadIdeas(j.id);toast('Am găsit idei ✓ Le pregătesc pe rând')}if(q.ready!=null&&q.ready!==j.rdy){j.rdy=q.ready;idx=1}}else if(w&&w.status=='in_progress')j.text='Pregătesc serverul (instalări)…'}
+  if(fin){j.cd=(j.cd||0)+1;if(j.cd>=3){j.done=true;j.err=w.conclusion=='success'?'S-a terminat, dar rezultatul nu a ajuns în stocare. Încearcă din nou.':'Procesarea a picat. Vezi eroarea în GitHub → Actions.'}}
+  else if(Date.now()-j.t0>160*6e4){j.done=true;j.err='Durează prea mult (peste 2 h 40). Încearcă din nou.'}
+ }catch(e){}}
+ saveJobs();if(idx){await refreshIndex();tryWant()}renderJobs();renderIdeas()}finally{polling=false}}
+setInterval(pollJobs,8000);setInterval(()=>{if(document.hidden)return;$$('.jt').forEach(e=>{e.textContent=fmt(Date.now()-e.dataset.t0)})},1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollJobs()});
 async function finishJob(j,res){j.done=true;if(!res.ok){j.err=(ER[res.code]||'Eșuat: '+res.code)+(res.msg?' ('+String(res.msg).slice(-120)+')':'');return}
  j.dismissed=true;
- if(j.kind=='analyze'){await loadIdeas(j.id);toast('Am găsit '+(res.n||'')+' idei ✓')}
- else if(j.kind=='prepare'){await refreshIndex();renderIdeas();toast('Editorul e gata ✓');const en=IX.work.find(w=>w.kind=='prep'&&w.aid==j.aid&&w.k==j.k);if(j.open&&en&&!E)openEditor(en)}
+ if(j.kind=='analyze'){if(!j.ld)await loadIdeas(j.id);else await refreshIndex();tryWant();renderIdeas();toast(res.auto?'Toate momentele sunt gata de editat ✓':'Am găsit '+(res.n||'')+' idei ✓')}
+ else if(j.kind=='prepare'){await refreshIndex();renderIdeas();toast('Editorul e gata ✓');const en=IX.work.find(w=>w.kind=='prep'&&w.aid==j.aid&&w.k==j.k);if(j.open&&en&&!E){tab('edt');openEditor(en)}}
  else if(j.kind=='render'){toast('Clip salvat în Clipuri ✓',4500);if(!$('#stor').hidden)load()}}
 /* ---------- idei ---------- */
 const ixp=async()=>{const r=await api(`${R()}/contents/index.json?ref=clips`);return r.ok?JSON.parse(decodeURIComponent(escape(atob((await r.json()).content.replace(/\n/g,''))))):{runs:[],work:[]}};
@@ -191,22 +200,31 @@ async function loadIdeas(id){await refreshIndex();const ens=IX.work.filter(w=>w.
  const en=ens.find(w=>w.id==id)||ens.find(w=>w.id==L.an)||ens[0];
  try{const bl=await blob(en.files['ideas.json'],en.id,'ideas.json','application/json');AN={id:en.id,ts:en.ts,...JSON.parse(await bl.text())};L.an=en.id}catch(e){toast('Nu pot citi ideile: '+e.message)}
  renderAnalyses(ens);renderIdeas()}
+function renderEdt(){const el=$('#edl');if(!el)return;const rows=IX.work.filter(w=>w.kind=='prep'&&Date.now()/1000-w.ts<172800).sort((a,b)=>b.ts-a.ts);
+ el.innerHTML=rows.length?rows.map(w=>`<div class="pr"><div><b>${esc(w.title||'Clip')}</b><small>${L['d_'+w.id]?'ciornă salvată':'gata de editat'} · se șterge în ${Math.max(1,Math.round(48-(Date.now()/1000-w.ts)/3600))} h</small></div><button class="${L['d_'+w.id]?'sec':''}" onclick="openProj('${w.id}')">${L['d_'+w.id]?'Continuă':'Deschide'}</button></div>`).join(''):'<div class="m">Niciun proiect încă. Alege o idee în tabul Idei.</div>'}
+function openProj(id){const w=IX.work.find(x=>x.id==id);if(w&&!E)openEditor(w)}
 function renderAnalyses(ens){$('#anl').innerHTML=ens.length>1?'<div class="chips">'+ens.map(w=>`<button class="${AN&&AN.id==w.id?'on':''}" onclick="loadIdeas('${w.id}')">${esc((w.title||'Video').slice(0,28))} · ${ago(w.ts)}</button>`).join('')+'</div>':''}
-function renderIdeas(){const el=$('#idl');if(!AN){el.innerHTML='';return}
+function renderIdeas(){renderEdt();const el=$('#idl');if(!AN){el.innerHTML='';return}
  const pubs=JSON.parse(L.pubs||'[]');
  el.innerHTML='<h2 class="sh2">Cele mai bune secvențe</h2><p class="m sub">Momente cheie extrase automat cu potențial viral.</p><div class="rail">'+AN.ideas.map(i=>{
-  const prep=IX.work.find(w=>w.kind=='prep'&&w.aid==AN.id&&w.k==i.k),run=JOBS.find(j=>!j.done&&j.kind=='prepare'&&j.aid==AN.id&&j.k==i.k),draft=prep&&L['d_'+prep.id],pub=pubs.includes(AN.id+'_'+i.k);
+  const prep=IX.work.find(w=>w.kind=='prep'&&w.aid==AN.id&&w.k==i.k),au=!prep&&JOBS.some(j=>!j.done&&j.kind=='analyze'&&j.id==AN.id&&j.auto),run=JOBS.find(j=>!j.done&&j.kind=='prepare'&&j.aid==AN.id&&j.k==i.k),draft=prep&&L['d_'+prep.id],pub=pubs.includes(AN.id+'_'+i.k);
   const btn=run?`<button class="go sec" disabled>${run.pct}%</button>`:`<button class="go${draft?' sec':''}" onclick="openIdea(${i.k})">${draft?'Continuă':'Editează'}</button>`;
-  return `<div class="ic"><div class="sc">${i.score}</div><b>“${esc(i.title)}”</b><p>${esc(i.why)}</p><div class="tags"><span class="tg">${fs2(i.start)} - ${i.dur}s</span>${run?'<span class="tg r">se pregătește…</span>':prep?'<span class="tg g">gata de editat</span>':''}${draft?'<span class="tg">ciornă</span>':''}${pub?'<span class="tg r">publicat</span>':''}</div>${btn}</div>`}).join('')+'</div>'}
-async function openIdea(k){const i=AN.ideas.find(x=>x.k==k);const prep=IX.work.find(w=>w.kind=='prep'&&w.aid==AN.id&&w.k==k);
- if(prep)return openEditor(prep);if(JOBS.some(j=>!j.done&&j.kind=='prepare'&&j.aid==AN.id&&j.k==k))return toast('Se pregătește deja…');
- try{await startJob('prepare',{url:AN.url,aid:AN.id,k,idea:i},i.title,{aid:AN.id,k,open:true});toast('Descarc momentul… durează 3-6 minute')}catch(e){toast(e.message,5500)}}
+  return `<div class="ic"><div class="sc">${i.score}</div><b>“${esc(i.title)}”</b><p>${esc(i.why)}</p><div class="tags"><span class="tg">${fs2(i.start)} - ${i.dur}s</span>${run||au?'<span class="tg r">se pregătește…</span>':prep?'<span class="tg g">gata de editat</span>':''}${draft?'<span class="tg">ciornă</span>':''}${pub?'<span class="tg r">publicat</span>':''}</div>${btn}</div>`}).join('')+'</div>'}
+const BUSY=new Set(),WANT=new Set();
+function tryWant(){if(E||!AN)return;for(const k of [...WANT]){const en=IX.work.find(w=>w.kind=='prep'&&w.aid==AN.id&&w.k==k);if(en){WANT.delete(k);tab('edt');openEditor(en);return}}}
+async function openIdea(k){if(BUSY.has(k))return;BUSY.add(k);
+ try{const i=AN.ideas.find(x=>x.k==k);const prep=IX.work.find(w=>w.kind=='prep'&&w.aid==AN.id&&w.k==k);
+  if(prep)return await openEditor(prep);
+  if(JOBS.some(j=>!j.done&&j.kind=='prepare'&&j.aid==AN.id&&j.k==k)){tab('edt');return toast('Se pregătește deja… se deschide singur.')}
+  if(JOBS.some(j=>!j.done&&j.kind=='analyze'&&j.id==AN.id&&j.auto)){WANT.add(k);tab('edt');return toast('Se pregătește automat. Se deschide singur când e gata.',4500)}
+  await startJob('prepare',{url:AN.url,aid:AN.id,k,idea:i},i.title,{aid:AN.id,k,open:true});tab('edt');toast('Descarc momentul… se deschide singur când e gata.',4500)}
+ catch(e){toast(e.message,5500)}finally{BUSY.delete(k)}}
 async function findIdeas(){
  if(!S.t){toast('Conectează-te întâi în Setări');return tab('set')}
  const url=$('#u').value.trim();if(!url)return toast('Lipește linkul YouTube');
  $('#gb').disabled=true;await check();if(!CFG.groq||!(CFG.gemini||CFG.nvidia)){$('#gb').disabled=false;toast('Lipsesc cheile API. Adaugă-le în Setări.');return tab('set')}
- const ln=O.len.split('-').map(Number),job={url,rules:$('#ru').value,n:+O.n,min:ln[0],max:ln[1]};
- try{CFG.opts={rules:job.rules,n:O.n,len:O.len};await putf('config.json',JSON.stringify(CFG));await startJob('analyze',job,url.replace(/^https?:\/\/(www\.)?/,''));toast('Pornit. Durează 3-6 minute.')}catch(e){toast(e.message,5500)}
+ const ln=O.len.split('-').map(Number),job={url,rules:$('#ru').value,n:+O.n,min:ln[0],max:ln[1],auto:O.auto=='1'};
+ try{CFG.opts={rules:job.rules,n:O.n,len:O.len,auto:O.auto};await putf('config.json',JSON.stringify(CFG));await startJob('analyze',job,url.replace(/^https?:\/\/(www\.)?/,''));toast('Pornit. Durează 3-6 minute.')}catch(e){toast(e.message,5500)}
  $('#gb').disabled=false}
 /* ---------- clipuri finale ---------- */
 const dispatchClean=async m=>{const r=await api(`/repos/${S.o}/${S.p}/actions/workflows/clean.yml/dispatches`,{method:'POST',body:JSON.stringify({ref:'main',inputs:{mode:m}})});if(!r.ok)throw new Error(r.status==404?'Lipsește clean.yml din repo-ul public.':explain(r.status))};
@@ -239,7 +257,7 @@ async function check(){['o','t','p','v'].forEach(k=>{const e=$('#s_'+k);if(docum
  if(r.ok){o.push(['Repo privat găsit',1]);if(!(await r.json()).private)o.push(['ATENȚIE: repo-ul privat e PUBLIC. Fă-l privat.',0])}else{o.push([explain(r.status),0]);HAS={};renderSec();$('#chk').innerHTML=o.map(x=>`<div style="color:var(--r2)">✗ ${esc(x[0])}</div>`).join('');return}
  CFG=await loadCfg();HAS={groq:!!CFG.groq,gemini:!!CFG.gemini,nvidia:!!CFG.nvidia,pexels:!!CFG.pexels};PRE={groq:mask(CFG.groq),gemini:mask(CFG.gemini),nvidia:mask(CFG.nvidia),pexels:mask(CFG.pexels)};
  const c=await api(`${R()}/commits?path=cookies.txt&per_page=1`),cj=c.ok?await c.json():[];HAS.cookies=cj.length>0;PRE.cookies=cj.length?'salvate ✓ ('+new Date(cj[0].commit.author.date).toLocaleDateString('ro')+')':'';$('#ckst').textContent=PRE.cookies;
- if(!window._ap&&CFG.opts){window._ap=1;const q=CFG.opts;$('#ru').value=q.rules||'';setSeg('n',q.n||10);setSeg('len',q.len||'30-60')}
+ if(!window._ap&&CFG.opts){window._ap=1;const q=CFG.opts;$('#ru').value=q.rules||'';setSeg('n',q.n||10);setSeg('len',q.len||'30-60');setSeg('auto',q.auto||'1')}
  if(!ED.size)renderSec();const ok=HAS.groq&&(HAS.gemini||HAS.nvidia);$('#warn').hidden=ok;$('#hs').innerHTML=ok?'<u></u>ok':'';
  $('#chk').innerHTML=o.map(x=>`<div style="color:${x[1]?'#86efac':'var(--r2)'}">${x[1]?'✓':'✗'} ${esc(x[0])}</div>`).join('')}
 async function saveAll(){const b=$('#sv'),st=$('#sst');b.disabled=true;b.textContent='Se salvează…';st.style.color='#86efac';st.textContent='';const done=[];
@@ -315,17 +333,20 @@ function draw(t){const W=360,H=640,vw=V.videoWidth,vh=V.videoHeight;if(!vw)retur
   const h2=W*vh/vw;cx.drawImage(V,0,0,vw,vh,0,(H-h2)/2,W,h2)}
  else if(s.mode=='split'&&s.fa){const[cw,ch]=twoCr(s.fa,P.w,P.h);for(let i=0;i<2;i++){const f=s.fa[i],tr=s.tr2&&s.tr2[i],c=tr&&tr.length?interp(tr,t):f[0]/P.w,x=clamp(c*P.w-cw/2,0,P.w-cw),y=clamp(f[1]-.42*ch,0,P.h-ch);cx.drawImage(V,x*k,y*k,cw*k,ch*k,0,i*H/2,W,H/2)}}
  else{const sw=vh*9/16,x=clamp(cropCx(s,t)*vw-sw/2,0,Math.max(0,vw-sw));cx.drawImage(V,x,0,Math.min(sw,vw),vh,0,0,W,H)}}
-function regroup(){const sp=E.spec,ws=E.prep.words.filter(w=>w[1]>=sp.a-.15&&w[2]<=sp.b+.2),ci=capInfo(sp.style);E.groups=[];let cur=[];
+function regroup(){E.okey=null;E.redraw=1;const sp=E.spec,ws=E.prep.words.filter(w=>w[1]>=sp.a-.15&&w[2]<=sp.b+.2),ci=capInfo(sp.style);E.groups=[];let cur=[];
  for(const w of ws){if(cur.length&&(cur.length>=ci.mw||cur.reduce((a,z)=>a+z[0].length,0)+w[0].length>24)){E.groups.push(cur);cur=[]}cur.push(w)}if(cur.length)E.groups.push(cur)}
 function overlay(t){const sp=E.spec,st=sp.style,stg=$('#stg'),px=stg.clientWidth/1080,s=sceneAt(t),hk=$('#hkt'),sb=$('#sbt'),split=s.mode=='split';
- if(st.hook&&sp.hook&&t-sp.a<3.4&&t>=sp.a){const b=hkBox(sp.hook,st,px);hk.style.cssText=b.css+(split?'bottom:53%;top:auto;':'');hk.innerHTML=b.html;hk.style.display='block'}else hk.style.display='none';
- let g=null;if(st.subs&&st.cap!='fara')for(const q of E.groups){if(t>=q[0][1]&&t<=q[q.length-1][2]+.05){g=q;break}}
- if(!g){sb.style.display='none'}else{let act=0;g.forEach((w,i)=>{if(t>=w[1])act=i});const b=subBox(g.map(w=>w[0]),act,st,px,E.prep.idea.keys);const pos=split?'mijloc':st.pos,dy=split?0:(+st.dy||0)*px;
-  sb.style.cssText=b.css+(pos=='sus'?`top:calc(27% - ${dy}px);`:pos=='mijloc'?`top:calc(50% - ${dy}px);transform:translateY(-50%);`:`bottom:calc(33.3% + ${dy}px);`);sb.innerHTML=b.html;sb.style.display='block'}
+ const hv=!!(st.hook&&sp.hook&&t-sp.a<3.4&&t>=sp.a);let g=null;if(st.subs&&st.cap!='fara')for(const q of E.groups){if(t>=q[0][1]&&t<=q[q.length-1][2]+.05){g=q;break}}let act=0;if(g)g.forEach((w,i)=>{if(t>=w[1])act=i});
+ const key=(hv?1:0)+'|'+(g?E.groups.indexOf(g):-1)+'|'+act+'|'+split+'|'+st.pos+'|'+px;if(key!==E.okey){E.okey=key;
+ if(hv){const b=hkBox(sp.hook,st,px);hk.style.cssText=b.css+(split?'bottom:53%;top:auto;':'');hk.innerHTML=b.html;hk.style.display='block'}else hk.style.display='none';
+ if(!g){sb.style.display='none'}else{const b=subBox(g.map(w=>w[0]),act,st,px,E.prep.idea.keys);const pos=split?'mijloc':st.pos,dy=split?0:(+st.dy||0)*px;
+  sb.style.cssText=b.css+(pos=='sus'?`top:calc(27% - ${dy}px);`:pos=='mijloc'?`top:calc(50% - ${dy}px);transform:translateY(-50%);`:`bottom:calc(33.3% + ${dy}px);`);sb.innerHTML=b.html;sb.style.display='block'}}
  $('#pbr').style.display=st.fx?'block':'none';$('#pbr').style.width=clamp((t-sp.a)/(sp.b-sp.a)*100,0,100)+'%'}
-function frame(){if(!E)return;const sp=E.spec;let t=V.currentTime;if(!V.paused&&t>=sp.b){V.pause();V.currentTime=sp.a;t=sp.a;$('#pp').textContent='▶'}
- E.t=t;tlSync(t);draw(t);overlay(t);$('#tcc').textContent=fs2(t-sp.a)+' / '+fs2(sp.b-sp.a);const sk=$('#sk');if(document.activeElement!==sk)sk.value=t;$('#tt').textContent=fs2(t-sp.a)+' / '+fs2(sp.b-sp.a);
- if(E.sc!==sceneAt(t)){E.sc=sceneAt(t);if(E.tab=='cadru'||E.tab=='reframe')drawPanel();tlMark()}E.raf=requestAnimationFrame(frame)}
+function frame(now){if(!E)return;const sp=E.spec;E.raf=requestAnimationFrame(frame);let t=V.currentTime;if(!V.paused&&t>=sp.b){V.pause();V.currentTime=sp.a;t=sp.a;$('#pp').textContent='▶';E.redraw=1}
+ if(V.paused&&!E.redraw&&E.lt===t)return;if(!V.paused&&now-(E.lf||0)<30)return;E.lf=now;E.lt=t;E.redraw=0;
+ E.t=t;tlSync(t);draw(t);overlay(t);const sc_=Math.floor(t-sp.a);if(E.ls!==sc_||E.rt){E.ls=sc_;E.rt=0;const tx=fs2(t-sp.a)+' / '+fs2(sp.b-sp.a);$('#tcc').textContent=tx;$('#tt').textContent=tx}const sk=$('#sk');if(document.activeElement!==sk)sk.value=t;
+ if(E.sc!==sceneAt(t)){E.sc=sceneAt(t);if(E.tab=='cadru'||E.tab=='reframe')drawPanel();tlMark()}}
+V.addEventListener('seeked',()=>{if(E)E.redraw=1});V.addEventListener('loadeddata',()=>{if(E)E.redraw=1});
 function playPause(){if(V.paused){if(V.currentTime>=E.spec.b-.1||V.currentTime<E.spec.a)V.currentTime=E.spec.a;V.play();$('#pp').textContent='❚❚'}else{V.pause();$('#pp').textContent='▶'}}
 $('#sk').addEventListener('input',e=>{V.currentTime=+e.target.value});
 function seekTo(t){V.currentTime=clamp(t,E.spec.a,E.spec.b-.05)}
@@ -338,10 +359,10 @@ async function openEditor(en){document.body.classList.add('lock');$('#ed').class
   setRange();V.currentTime=E.spec.a;regroup();E.sc=null;$('#el').classList.remove('s');$('#pp').textContent='▶';drawTabs();drawPanel();hpush();tlRender();thumbs();frame()}
  catch(e){$('#elt').textContent='Nu pot deschide editorul';$('#els').textContent=e.message+'. Dacă au trecut 48 h, apasă Înapoi și pregătește ideea din nou.'}}
 function setRange(){const sk=$('#sk');sk.min=E.spec.a;sk.max=E.spec.b}
-let dt;function dirty(){clearTimeout(dt);dt=setTimeout(()=>{saveDraft();E&&hpush()},400)}
+let dt;function dirty(){if(E){E.redraw=1;E.okey=null;E.rt=1}clearTimeout(dt);dt=setTimeout(()=>{saveDraft();E&&hpush()},400)}
 function saveDraft(){if(E)L['d_'+E.pid]=JSON.stringify(E.spec,(k,v)=>k=='img'?undefined:v)}
 function closeEd(){if(E){E.dead=1;cancelAnimationFrame(E.raf);clearTimeout(dt)}V.pause();if(V.src)URL.revokeObjectURL(V.src);V.removeAttribute('src');E=null;$('#ed').classList.remove('s','pan');document.body.classList.remove('lock');renderIdeas()}
-function saveBack(){if(E){saveDraft();L.style=JSON.stringify(styleOnly(E.spec.style))}closeEd();toast('Salvat. Alege altă idee ↓')}
+function saveBack(){if(E){saveDraft();L.style=JSON.stringify(styleOnly(E.spec.style))}closeEd();tab(L.tb=='edt'?'edt':'ideas');toast('Salvat. Alege altă idee.')}
 const styleOnly=s=>({cap:s.cap,color:s.color,font:s.font,pos:s.pos,size:s.size,lit:s.lit,wpl:s.wpl,hookd:s.hookd,olw:s.olw,olc:s.olc,dy:s.dy,pop:s.pop});
 const IC={"hook": "<path d=\"M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z\"/><path d=\"M8 9h8M8 12h5\"/>", "sub": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"3\"/><path d=\"M10 10a2 2 0 1 0 0 4M17 10a2 2 0 1 0 0 4\"/>", "broll": "<rect x=\"3\" y=\"6\" width=\"13\" height=\"12\" rx=\"3\"/><path d=\"M16 11l5-3v8l-5-3z\"/>", "reframe": "<path d=\"M4 9V6a2 2 0 0 1 2-2h3M15 4h3a2 2 0 0 1 2 2v3M20 15v3a2 2 0 0 1-2 2h-3M9 20H6a2 2 0 0 1-2-2v-3\"/><rect x=\"9\" y=\"9\" width=\"6\" height=\"6\" rx=\"1\"/>", "sab": "<rect x=\"3\" y=\"3\" width=\"8\" height=\"8\" rx=\"2\"/><rect x=\"13\" y=\"3\" width=\"8\" height=\"8\" rx=\"2\"/><rect x=\"3\" y=\"13\" width=\"8\" height=\"8\" rx=\"2\"/><path d=\"M17 14v6M14 17h6\"/>", "cadru": "<path d=\"M7 3v14h14M3 7h14v14\"/>", "taie": "<circle cx=\"6\" cy=\"7\" r=\"3\"/><circle cx=\"6\" cy=\"17\" r=\"3\"/><path d=\"M8.500 8.500L20 19M8.500 15.500L20 5\"/>"},TABS=[['hook','Hook'],['sub','Subtitrări'],['broll','B-roll'],['reframe','Re-frame'],['sab','Șabloane'],['cadru','Cadru'],['taie','Tăiere']],rp=(k,v)=>k=='img'?undefined:v,PPS=24;
 function drawTabs(){$('#tabs').innerHTML=TABS.map(t=>`<button data-t="${t[0]}" class="${E.tab==t[0]?'on':''}"><svg viewBox="0 0 24 24">${IC[t[0]]}</svg>${t[1]}${t[0]=='hook'&&E.spec.style.hook?'<i></i>':''}</button>`).join('');$('#chip').textContent=E.spec.style.hook?'Hook activ':'Hook oprit'}
@@ -413,11 +434,11 @@ function act(a,v,el){const sp=E.spec,st=sp.style,s=sceneAt(E.t);
 $('#pn').addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(t&&E&&t.tagName!='INPUT')act(t.dataset.a,t.dataset.v,t)});
 $('#pn').addEventListener('change',e=>{const t=e.target;if(t.type=='checkbox'&&t.dataset.a)act(t.dataset.a,null,t)});
 $('#pn').addEventListener('input',e=>{const t=e.target,r=t.dataset.r;if(!r||!E)return;if(r=='mx'){sceneAt(E.t).mx=+t.value/100}else if(r=='hooktxt'){E.spec.hook=t.value}else if(r=='dy'){E.spec.style.dy=+t.value}dirty()});
-async function publish(){if(!E)return;const sp=E.spec,P=E.prep;saveDraft();
+let PUBB=0;async function publish(){if(!E||PUBB)return;PUBB=1;const sp=E.spec,P=E.prep;saveDraft();
  const style={...sp.style,hook:sp.style.hook&&!!sp.hook,wpl:sp.style.wpl=='auto'?0:+sp.style.wpl};
  const job={pid:E.pid,spec:{a:sp.a,b:sp.b,scenes:sp.scenes,words:P.words.filter(w=>w[1]>=sp.a-1&&w[2]<=sp.b+1),hook:sp.hook,keys:P.idea.keys||[],desc:P.idea.desc||'',title:P.idea.title,score:P.idea.score,style,broll:sp.broll.map(b=>({a:b.a,b:b.b,url:b.url}))}};
  try{await startJob('render',job,P.idea.title,{aid:P.aid,k:P.idea.k});const pb=JSON.parse(L.pubs||'[]');pb.push(P.aid+'_'+P.idea.k);L.pubs=JSON.stringify(pb);L.style=JSON.stringify(styleOnly(sp.style));closeEd();toast('Se randează în fundal. Apare în Clipuri. Între timp alege altă idee.',5000)}
- catch(e){toast(e.message,5500)}}
+ catch(e){toast(e.message,5500)}finally{PUBB=0}}
 renderSec&&0;
 if(location.hash.startsWith('#c=')){try{S=JSON.parse(atob(location.hash.slice(3).replace(/-/g,'+').replace(/_/g,'/')));L.k=JSON.stringify(S);history.replaceState(null,'',location.pathname);setTimeout(()=>toast('Conectat ✓ Cheile se încarcă automat'),400)}catch{}}
 check().then(()=>{if(S.t)loadIdeas(L.an)});if(!S.t)tab('set');renderJobs();pollJobs();

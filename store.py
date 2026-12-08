@@ -39,7 +39,9 @@ def attempt():
                 title = j.get('title') or (j.get('idea') or {}).get('title', '')
                 if kind == 'prep': meta_w = {'aid': j.get('aid'), 'k': (j.get('idea') or {}).get('k')}
             except Exception: pass
-            ix['work'] = [w for w in ix['work'] if w['id'] != dest]; ix['work'].insert(0, {'id': dest, 'kind': kind, 'ts': now, 'files': files, 'title': title, **meta_w})
+            for w in ix['work']:
+                if w['id'] != dest and kind == 'prep' and w.get('kind') == 'prep' and meta_w.get('aid') and w.get('aid') == meta_w['aid'] and w.get('k') == meta_w.get('k'): shutil.rmtree(f'cl/{w["id"]}', ignore_errors=True)
+            ix['work'] = [w for w in ix['work'] if w['id'] != dest and not (kind == 'prep' and w.get('kind') == 'prep' and meta_w.get('aid') and w.get('aid') == meta_w['aid'] and w.get('k') == meta_w.get('k'))]; ix['work'].insert(0, {'id': dest, 'kind': kind, 'ts': now, 'files': files, 'title': title, **meta_w})
         changed = True
     keep_r = []; keep_w = []
     for r in ix['runs']:
@@ -56,7 +58,7 @@ def attempt():
     r = git('push', '-q', lease, 'origin', 'sq:clips', check=False)
     if r.returncode != 0: print('push refuzat (altcineva a scris intre timp):', r.stderr[-160:]); return False
     print('ok', MODE, len(keep_r), 'clipuri,', len(keep_w), 'fisiere de lucru'); return True
-for i in range(6):
+for i in range(10):
     if attempt(): break
     time.sleep(random.uniform(3, 9))
 else: sys.exit(1)
