@@ -470,18 +470,46 @@ def fill_faces(out):
                 if m is not None and not any(near(p, c) for c in cur): cur.append(tuple((a + b) / 2 for a, b in zip(p, m)))
         res.append(sorted(cur))
     return res
+def persons(im, w, h, sw, sh):
+    """YOLOX nano (clasa 'person'), intrare 416: intoarce casete (x, y, lat, inalt, scor) in coordonatele sursei"""
+    if PNET is None: return []
+    S = 416; r = min(S / sh, S / sw); nh, nw = int(sh * r), int(sw * r)
+    pad = np.full((S, S, 3), 114, np.uint8); pad[:nh, :nw] = cv2.resize(im, (nw, nh))
+    PNET.setInput(pad.astype(np.float32).transpose(2, 0, 1)[None]); o = PNET.forward()[0]
+    gs = []; ss = []
+    for st in (8, 16, 32):
+        n = S // st; xv, yv = np.meshgrid(np.arange(n), np.arange(n)); gs.append(np.stack((xv, yv), 2).reshape(-1, 2)); ss.append(np.full((n * n, 1), st))
+    g = np.concatenate(gs); st = np.concatenate(ss)
+    if len(g) != len(o): return []
+    xy = (o[:, :2] + g) * st; wh = np.exp(np.clip(o[:, 2:4], -10, 6)) * st; sc = o[:, 4] * o[:, 5]; k = sc > 0.35
+    if not k.any(): return []
+    bx = np.concatenate([xy[k] - wh[k] / 2, wh[k]], 1) / r; s_ = sc[k]
+    idx = cv2.dnn.NMSBoxes(bx.tolist(), s_.tolist(), 0.35, 0.45)
+    return [(float(bx[i][0] * w / sw), float(bx[i][1] * h / sh), float(bx[i][2] * w / sw), float(bx[i][3] * h / sh), float(s_[i])) for i in np.array(idx).flatten()]
+def heads_from(faces, pers, w, h):
+    """capuri = fete detectate + (pentru oamenii mari fara fata detectata) un cap estimat din casuta corpului. (cx, cy, lat, inalt, apropiere)"""
+    out = [(q[0], q[1], q[2], q[3], q[2] / w) for q in faces]
+    for (x, y, bw, bh, sc) in pers:
+        if bh < 0.30 * h or sc < 0.40: continue
+        if any(x - 0.1 * bw <= q[0] <= x + 1.1 * bw and y - 0.1 * bh <= q[1] <= y + 0.7 * bh for q in faces): continue
+        fw = 0.18 * bh; out.append((x + bw / 2, y + 0.12 * bh, fw, 1.25 * fw, 0.18 * bh / h))
+    return out
 def faces_for(f, a0, dur, w, h):
     sw = 640 if w / h >= 1.3 else 480; sh = int(h * sw / w) // 2 * 2  # cadre largi: fetele sunt mici, deci rezolutie mai mare
     raw = sp.run(['ffmpeg', '-v', 'error', '-ss', str(a0), '-t', str(dur), '-i', f, '-vf', f'fps=3,scale={sw}:{sh}', '-pix_fmt', 'bgr24', '-f', 'rawvideo', '-'], capture_output=True).stdout
     fs = sw * sh * 3; n = len(raw) // fs
     det = cv2.FaceDetectorYN.create(YU, '', (sw, sh), 0.5, 0.3, 5000) if YU else cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
-    if not YU and det.empty(): return [[] for _ in range(n)]
-    out = []
+    nof = (not YU) and det.empty()
+    out = []; wide = w / h >= 1.3
     for k in range(n):
-        im = np.frombuffer(raw, np.uint8, fs, k * fs).reshape(sh, sw, 3)
-        if YU: r = det.detect(im)[1]; r = [] if r is None else r
-        else: r = det.detectMultiScale(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY), 1.15, 4, minSize=(16, 16))
-        out.append(sorted(((q[0] + q[2] / 2) * w / sw, (q[1] + q[3] / 2) * h / sh, q[2] * w / sw, q[3] * h / sh) for q in r if q[2] * w / sw >= 0.03 * w))
+        im = np.frombuffer(raw, np.uint8, fs, k * fs).reshape(sh, sw, 3); r = []
+        if not nof:
+            if YU: r = det.detect(im)[1]; r = [] if r is None else r
+            else: r = det.detectMultiScale(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY), 1.15, 4, minSize=(16, 16))
+        fc = sorted(((q[0] + q[2] / 2) * w / sw, (q[1] + q[3] / 2) * h / sh, q[2] * w / sw, q[3] * h / sh) for q in r if q[2] * w / sw >= 0.03 * w)
+        try: pr = persons(im, w, h, sw, sh) if (wide and PNET is not None) else []
+        except Exception as e: pr = []
+        out.append(sorted(heads_from(fc, pr, w, h)))
     return fill_faces(out)
 def shots(f, a0, dur):
     try:
@@ -544,7 +572,7 @@ def mouth_scores(f, x, y, fa, w, h):
     if nf < 8: return None
     G = np.frombuffer(raw[:nf * sw * sh], np.uint8).reshape(nf, sh, sw).astype(np.float32); Dd = np.abs(np.diff(G, axis=0)); out = []
     cl = lambda v, hi: int(np.clip(round(v * k), 0, hi))
-    for cx, cy, fw, fh in fa:
+    for cx, cy, fw, fh, *_ in fa:
         x0, x1 = cl(cx - 0.40 * fw, sw), cl(cx + 0.40 * fw, sw)
         m0, m1 = cl(cy + 0.12 * fh, sh), cl(cy + 0.52 * fh, sh); c0, c1 = cl(cy - 0.50 * fh, sh), cl(cy - 0.12 * fh, sh)
         if x1 - x0 < 4 or m1 - m0 < 4 or c1 - c0 < 4: return None
@@ -658,6 +686,15 @@ if J.get('track', True):
         bb = requests.get('https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx', timeout=60).content
         if len(bb) > 100000: open('yunet.onnx', 'wb').write(bb); cv2.FaceDetectorYN.create('yunet.onnx', '', (320, 320), 0.6, 0.3, 5000); YU = 'yunet.onnx'
     except Exception as e: YU = None; print('YuNet indisponibil, folosesc Haar:', e)
+PNET = None
+if J.get('track', True):
+    # detector de OAMENI (nu doar fete): vede si oameni din spate / din profil / cu fata in jos, unde detectorul de fete nu vede nimic
+    for u_ in ('https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_nano.onnx',):
+        try:
+            bb = requests.get(u_, timeout=90).content
+            if len(bb) > 1000000: open('yolox_nano.onnx', 'wb').write(bb); PNET = cv2.dnn.readNetFromONNX('yolox_nano.onnx'); break
+        except Exception as e: PNET = None; print('detector de oameni indisponibil, merg doar pe fete:', e)
+    print('detector oameni:', 'da' if PNET is not None else 'nu', flush=True)
 SENS = {'low': 0.55, 'mid': 0.38, 'high': 0.25}
 def sal_maps(f, a0, dur):
     sw, sh = 64, 36
@@ -740,7 +777,7 @@ def render(i, c):
             def closeup(x, y):
                 S_ = [smp[j] for j in range(len(smp)) if x <= a0 + j / 3 < y]
                 if not S_: return True
-                wf = [max(q[2] for q in s_) / w for s_ in S_ if s_]
+                wf = [max(q[4] for q in s_) for s_ in S_ if s_]
                 return len(wf) >= 0.4 * len(S_) and float(np.median(wf)) >= 0.09
             modes = [(x, y, ('wide', None) if md[0] == 'one' and md[1] in (None, 'multi') and smp and not closeup(x, y) else md) for x, y, md in modes]
             for x, y, md in modes: print(f'cadru final clip {i + 1} [{x:.1f}-{y:.1f}s] -> {md[0]}' + (f'/{md[1]}' if isinstance(md[1], str) else ''), flush=True)
