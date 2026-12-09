@@ -616,7 +616,7 @@ def prepare_one(idea, out, pid, aid, pg=None, auto=False, seg='seg0'):
     ph = min(540, h) // 2 * 2; rt = ['-crf', '25', '-maxrate', '4M', '-bufsize', '8M'] if auto else ['-crf', '23', '-maxrate', '6M', '-bufsize', '12M']
     sp.run(['ffmpeg', '-y', '-v', 'error', '-i', f'{seg}.mp4', '-filter_complex', f'[0:v]split=2[a][b];[b]scale=-2:{ph}[p]',
             '-map', '[a]', '-map', '0:a?', '-c:v', 'libx264', '-preset', 'veryfast', *rt, '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', f'{out}/master.mp4',
-            '-map', '[p]', '-map', '0:a?', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28', '-g', '15', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '80k', '-movflags', '+faststart', f'{out}/proxy.mp4'], check=True)
+            '-map', '[p]', '-map', '0:a?', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '29', '-g', '15', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '80k', '-movflags', '+faststart', f'{out}/proxy.mp4'], check=True)
     prog_(55, 'Detectez scenele și oamenii'); T4 = time.time()
     if not MODELS: load_models(); MODELS = True
     from concurrent.futures import ThreadPoolExecutor
