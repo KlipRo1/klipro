@@ -133,6 +133,36 @@ button{transition:transform .12s,opacity .15s,background .2s}button:active{trans
 /* v26 */
 #qm{display:flex;gap:8px;padding:6px 14px 2px;flex:none;overflow-x:auto;scrollbar-width:none}#qm::-webkit-scrollbar{display:none}#qm button{flex:none;padding:8px 15px;border-radius:99px;font-size:13px;background:#17171a;color:#bbb;border:1.5px solid #2a2a30}#qm button.on{background:#2a0f13;border-color:#e11d2e;color:#ff4d5a}#qm button:disabled{opacity:.35}#ed.pan #qm{display:none}
 #tcc{font-family:ui-monospace,Menlo,monospace;letter-spacing:.3px}.sg{border-radius:7px}.bk.hk{border-radius:7px}
+
+/* ===== v27: meniu editor curat (stil CapCut) + coada de randare ===== */
+#ed .etop{padding:6px 12px 2px;background:none}
+#ed .etop .back{font-size:0;width:44px;height:44px;border-radius:50%;background:#16161a}
+#ed .etop .back svg{width:22px;height:22px}
+.ett{text-align:center}.ett b{text-align:center;font-size:15px;font-weight:700;color:#fff}.chip{background:none;padding:0;margin-top:1px;font-size:11px;color:#8f8f9b;letter-spacing:.3px}
+.etop .pub{padding:10px 16px;font-size:15px;font-weight:800;gap:6px;box-shadow:0 6px 18px #e11d2e55}.pub svg{width:18px;height:18px}
+#ed .etop .ib:last-child{background:#16161a}
+.ctl{padding:4px 18px 6px}.ctl>div:first-child .ib,.ctl>div:last-child .ib{background:#141417;width:42px;height:42px}
+.ctl .mid .ib{width:40px;height:40px}
+#ed .play{width:54px;height:54px;background:#fff;color:#000;font-size:20px;box-shadow:0 0 0 6px #ffffff14}
+.tools{background:#000;border-top:1px solid #17171b;padding:4px 4px calc(6px + env(safe-area-inset-bottom));overflow-x:auto;overflow-y:hidden;gap:0;scrollbar-width:none;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity}
+.tools::-webkit-scrollbar{display:none}
+.tools button{flex:none;min-width:78px;padding:10px 6px 8px;border-radius:0;gap:6px;font-size:11.5px;letter-spacing:.2px;color:#a9a9b4;background:none!important;box-shadow:none!important;scroll-snap-align:start}
+.tools svg{width:24px;height:24px;stroke-width:1.6}
+.tools button.on{color:#fff}.tools button.on svg{stroke:#ff4d5a}
+.tools button.on:after{content:'';position:absolute;left:50%;top:-4px;width:26px;height:3px;margin-left:-13px;border-radius:3px;background:#e11d2e;box-shadow:0 0 10px #e11d2e}
+.tools i{top:6px;right:calc(50% - 19px);width:8px;height:8px;border:2px solid #000}
+#pn{background:#0d0d0f;border-top:1px solid #1d1d22;border-radius:22px 22px 0 0;box-shadow:0 -16px 44px #000d}
+#pn:before{content:'';display:block;width:38px;height:4px;border-radius:4px;background:#2d2d34;margin:8px auto 0;flex:none}
+.shh{padding:10px 18px 4px}.shh b{font-size:17px;font-weight:800}.shh span{font-size:13px}
+.shf{border-top:1px solid #19191d;padding:8px 14px calc(10px + env(safe-area-inset-bottom))}.shf button{padding:13px;font-weight:800;border-radius:99px;font-size:15px}
+#rqb{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(88px + env(safe-area-inset-bottom));z-index:45;background:linear-gradient(180deg,#f0323d,#c91f29);color:#fff;border-radius:99px;padding:13px 22px;font-weight:800;font-size:15px;box-shadow:0 10px 30px #e11d2e66;animation:in .25s ease}
+#rqb[hidden]{display:none}
+#qs{position:fixed;inset:0;background:#000a;z-index:70;display:none;align-items:flex-end;justify-content:center}#qs.s{display:flex}
+.qb{background:#111114;border:1px solid #26262c;border-radius:24px 24px 0 0;width:100%;max-width:520px;padding:10px 18px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;animation:up .24s cubic-bezier(.2,.8,.2,1)}
+.qb .gr{display:block;width:38px;height:4px;border-radius:4px;background:#2d2d34;margin:0 auto 4px}.qb b{font-size:19px}.qb small{color:#9a9aa6;font-size:14px;line-height:1.4}.qb .p{margin-top:6px}
+.rqc{background:linear-gradient(160deg,#1a0a0d,#121214);border:1px solid #5a1e26;border-radius:20px;padding:14px;margin-bottom:12px;box-shadow:0 12px 36px #e11d2e1f}
+.rqh b{display:block;font-size:16px}.rqh small{display:block;color:#b59aa0;font-size:13px;margin:2px 0 8px}
+.rqi{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid #ffffff14;font-size:14px}.rqi span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rqi button{background:none;color:#fff;opacity:.7;font-size:20px;padding:0 8px;line-height:1}
 </style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Bangers&family=Bebas+Neue&family=Montserrat:wght@800&family=Poppins:wght@700&display=swap"></head><body>
 <header><div class="brand"><img src="icon-192.png" alt=""><b>KLIP<i>RO</i></b></div><div id="ht"></div><div id="hs" class="st"></div></header><main>
 <section id="ideas"><div id="warn" class="warn" hidden>Mai lipsesc cheile API. <a href="#" onclick="tab('set');return false">Deschide Setări</a></div>
@@ -160,7 +190,7 @@ button{transition:transform .12s,opacity .15s,background .2s}button:active{trans
 <div class="tr"><input id="sk" type="range" min="0" max="1" step="0.02" value="0"><span id="tt">0:00 / 0:00</span></div>
 <div id="qm"></div><div id="tl"><div id="tlw"><div id="tlc"></div></div><div class="ph2"></div><div class="tlb"><span>Text (Hook)</span><span style="height:46px">V1 (Video)</span><span>V2 (B-roll)</span><span style="height:36px">A1 (Audio)</span></div></div>
 <div id="pn"></div><div class="tools" id="tabs"></div></div>
-<div id="toast"></div>
+<div id="toast"></div><button id="rqb" hidden onclick="rqSheet()"></button><div id="qs" onclick="if(event.target==this)rqHide()"><div class="qb"><i class="gr"></i><b id="qst"></b><small id="qss"></small><button id="qrun" class="p" onclick="rqRun()"></button><button class="ghost" onclick="rqHide()">Mai editez altele</button></div></div>
 <nav class="dock"><button class="on" onclick="tab('ideas')"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>Idei</button><button onclick="tab('edt')"><svg viewBox="0 0 24 24"><circle cx="6" cy="7" r="3"/><circle cx="6" cy="17" r="3"/><path d="M8.5 8.5L20 19M8.5 15.5L20 5"/></svg>Editor</button><button onclick="tab('stor')"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M10 9l5 3-5 3z"/></svg>Clipuri</button><button onclick="tab('set')"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Setări</button></nav>
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],L=localStorage;
@@ -197,7 +227,7 @@ async function startJob(kind,job,label,extra={}){
    else if(c.name!='clip')hint='clip.yml e greșit (nume găsit: '+c.name+'). Lipește din nou conținutul corect.';else hint=m||hint}}
   throw new Error(hint)}
  JOBS.push({id,kind,label,t0:Date.now(),pct:2,text:'În coadă la GitHub…',...extra});saveJobs();renderJobs();renderIdeas();return id}
-const JK={analyze:'Caut momente',prepare:'Pregătesc editorul',render:'Randez clipul'};
+const JK={analyze:'Caut momente',prepare:'Pregătesc editorul',render:'Randez'};
 function renderJobs(){const a=JOBS.filter(j=>!j.dismissed);const h=a.map(j=>`<div class="job"><div class="top"><b>${JK[j.kind]}: ${esc(j.label).slice(0,40)}</b><span>${j.err?'✗':j.pct+'%'}${j.err?'':' · <i class="jt" data-t0="'+j.t0+'" style="font-style:normal">'+fmt(Date.now()-j.t0)+'</i>'}</span>${j.err?'':`<button class="x" onclick="dismiss('${j.id}')" aria-label="Scoate din listă">×</button>`}</div>${j.err?`<small>${esc(j.err)}</small> <button class="lnk" style="color:#fff" onclick="dismiss('${j.id}')">Închide</button>`:`<div class="bar"><i style="width:${j.pct}%"></i></div><small>${esc(j.text)}</small>`}</div>`).join('');
  if(h===renderJobs.h)return;renderJobs.h=h;$$('.act').forEach(e=>{e.hidden=!a.length});$$('.jobs').forEach(e=>{e.innerHTML=h})}
 function dismiss(id){const j=JOBS.find(x=>x.id==id);if(j){j.dismissed=true;if(!j.done)j.done=true}saveJobs();renderJobs();renderIdeas()}
@@ -216,7 +246,7 @@ async function finishJob(j,res){j.done=true;if(!res.ok){j.err=(ER[res.code]||'E�
  j.dismissed=true;
  if(j.kind=='analyze'){if(!j.ld)await loadIdeas(j.id);else await refreshIndex();tryWant();renderIdeas();toast(res.auto?'Toate momentele sunt gata de editat ✓':'Am găsit '+(res.n||'')+' idei ✓')}
  else if(j.kind=='prepare'){await refreshIndex();renderIdeas();toast('Editorul e gata ✓');const en=IX.work.find(w=>w.kind=='prep'&&w.aid==j.aid&&w.k==j.k);if(j.open&&en&&!E){tab('edt');openEditor(en)}}
- else if(j.kind=='render'){toast('Clip salvat în Clipuri ✓',4500);if(!$('#stor').hidden)load()}}
+ else if(j.kind=='render'){const f=(res.failed||[]),t=res.timing&&res.timing.total?' · '+fmt(res.timing.total*1000):'';toast(f.length?`${res.n} gata, ${f.length} au picat: ${(f[0].why||'').slice(0,70)}`:(res.n>1?res.n+' clipuri salvate în Clipuri ✓':'Clip salvat în Clipuri ✓')+t,f.length?7000:4500);if(!$('#stor').hidden)load()}}
 /* ---------- idei ---------- */
 const ixp=async()=>{const r=await api(`${R()}/contents/index.json?ref=clips`);return r.ok?JSON.parse(decodeURIComponent(escape(atob((await r.json()).content.replace(/\n/g,''))))):{runs:[],work:[]}};
 const BC={};let LV=null;
@@ -234,7 +264,7 @@ async function loadIdeas(id){await refreshIndex();const ens=IX.work.filter(w=>w.
  try{const bl=await blob(en.files['ideas.json'],en.id,'ideas.json','application/json');AN={id:en.id,ts:en.ts,...JSON.parse(await bl.text())};L.an=en.id}catch(e){toast('Nu pot citi ideile: '+e.message)}
  renderAnalyses(ens);renderIdeas()}
 function renderEdt(){const el=$('#edl');if(!el)return;const rows=IX.work.filter(w=>w.kind=='prep'&&Date.now()/1000-w.ts<172800).sort((a,b)=>b.ts-a.ts);
- el.innerHTML=rows.length?rows.map(w=>`<div class="pr"><div><b>${esc(w.title||'Clip')}</b><small>${L['d_'+w.id]?'ciornă salvată':'gata de editat'} · se șterge în ${Math.max(1,Math.round(48-(Date.now()/1000-w.ts)/3600))} h</small></div><button class="${L['d_'+w.id]?'sec':''}" onclick="openProj('${w.id}')">${L['d_'+w.id]?'Continuă':'Deschide'}</button></div>`).join(''):'<div class="m">Niciun proiect încă. Alege o idee în tabul Idei.</div>'}
+ el.innerHTML=rqCard()+(rows.length?rows.map(w=>`<div class="pr"><div><b>${esc(w.title||'Clip')}</b><small>${L['d_'+w.id]?'ciornă salvată':'gata de editat'} · se șterge în ${Math.max(1,Math.round(48-(Date.now()/1000-w.ts)/3600))} h</small></div><button class="${L['d_'+w.id]?'sec':''}" onclick="openProj('${w.id}')">${L['d_'+w.id]?'Continuă':'Deschide'}</button></div>`).join(''):'<div class="m">Niciun proiect încă. Alege o idee în tabul Idei.</div>')}
 function openProj(id){const w=IX.work.find(x=>x.id==id);if(w&&!E)openEditor(w)}
 function renderAnalyses(ens){$('#anl').innerHTML=ens.length>1?'<div class="chips">'+ens.map(w=>`<button class="${AN&&AN.id==w.id?'on':''}" onclick="loadIdeas('${w.id}')">${esc((w.title||'Video').slice(0,28))} · ${ago(w.ts)}</button>`).join('')+'</div>':''}
 function renderIdeas(){renderEdt();const el=$('#idl');if(!AN){el.innerHTML='';return}
@@ -475,9 +505,24 @@ $('#pn').addEventListener('change',e=>{const t=e.target;if(t.type=='checkbox'&&t
 $('#pn').addEventListener('input',e=>{const t=e.target,r=t.dataset.r;if(!r||!E)return;if(r=='mx'){sceneAt(E.t).mx=+t.value/100}else if(r=='hooktxt'){E.spec.hook=t.value}else if(r=='dy'){E.spec.style.dy=+t.value}dirty()});
 let PUBB=0;async function publish(){if(!E||PUBB)return;PUBB=1;const sp=E.spec,P=E.prep;saveDraft();
  const style={...sp.style,hook:sp.style.hook&&!!sp.hook,wpl:sp.style.wpl=='auto'?0:+sp.style.wpl};
- const job={pid:E.pid,spec:{a:sp.a,b:sp.b,scenes:sp.scenes,words:P.words.filter(w=>w[1]>=sp.a-1&&w[2]<=sp.b+1),hook:sp.hook,keys:P.idea.keys||[],desc:P.idea.desc||'',title:P.idea.title,score:P.idea.score,style,broll:sp.broll.map(b=>({a:b.a,b:b.b,url:b.url}))}};
- try{await startJob('render',job,P.idea.title,{aid:P.aid,k:P.idea.k});const pb=JSON.parse(L.pubs||'[]');pb.push(P.aid+'_'+P.idea.k);L.pubs=JSON.stringify(pb);L.style=JSON.stringify(styleOnly(sp.style));closeEd();toast('Se randează în fundal. Apare în Clipuri. Între timp alege altă idee.',5000)}
+ const spec={a:sp.a,b:sp.b,scenes:sp.scenes,words:P.words.filter(w=>w[1]>=sp.a-1&&w[2]<=sp.b+1),hook:sp.hook,keys:P.idea.keys||[],desc:P.idea.desc||'',title:P.idea.title,score:P.idea.score,style,broll:sp.broll.map(b=>({a:b.a,b:b.b,url:b.url}))};
+ try{rqAdd({pid:E.pid,aid:P.aid,k:P.idea.k,title:P.idea.title||'Clip',spec});const pb=JSON.parse(L.pubs||'[]');pb.push(P.aid+'_'+P.idea.k);L.pubs=JSON.stringify(pb);L.style=JSON.stringify(styleOnly(sp.style));closeEd();rqSheet()}
  catch(e){toast(e.message,5500)}finally{PUBB=0}}
+/* ---------- coada de randare (un singur job pentru toate clipurile) ---------- */
+const rqGet=()=>{try{return JSON.parse(L.rq||'[]')}catch{return[]}};
+function rqAdd(it){const q=rqGet().filter(x=>x.pid!=it.pid);q.push(it);L.rq=JSON.stringify(q);rqUI()}
+function rqDel(i){const q=rqGet();q.splice(i,1);L.rq=JSON.stringify(q);rqUI();renderEdt();if($('#qs').classList.contains('s'))rqSheet()}
+function rqCard(){const q=rqGet();if(!q.length)return'';return `<div class="rqc"><div class="rqh"><b>Coadă de randare · ${q.length} ${q.length==1?'clip':'clipuri'}</b><small>Se randează toate într-un singur job, mult mai repede decât pe rând.</small></div>${q.map((x,i)=>`<div class="rqi"><span>${esc(x.title).slice(0,46)}</span><button onclick="rqDel(${i})" aria-label="Scoate">×</button></div>`).join('')}<button class="p" onclick="rqRun()">Randează ${q.length==1?'clipul':'toate ('+q.length+')'}</button></div>`}
+function rqUI(){const q=rqGet(),p=$('#rqb');if(!p)return;const open=$('#ed').classList.contains('s'),sh=$('#qs').classList.contains('s');p.hidden=!q.length||open||sh||!$('#edt').hidden;p.textContent=q.length?`Randează ${q.length} ${q.length==1?'clip':'clipuri'}`:''}
+function rqSheet(keep){const q=rqGet(),m=$('#qs');if(!q.length){m.classList.remove('s');rqUI();return}
+ $('#qst').textContent=q.length==1?'Clip adăugat la randare':q.length+' clipuri în coadă';$('#qss').textContent=q.length==1?'Poți randa acum sau mai alegi încă unul. Mai multe clipuri se randează împreună, mult mai repede.':'Apasă Randează ca să le faci pe toate odată.';
+ $('#qrun').textContent=q.length==1?'Randează acum':`Randează toate (${q.length})`;m.classList.add('s');rqUI()}
+function rqHide(){$('#qs').classList.remove('s');rqUI()}
+let RQB=0;async function rqRun(){if(RQB)return;const q=rqGet();if(!q.length)return;RQB=1;rqHide();
+ try{await startJob('render',{items:q.map(x=>({pid:x.pid,spec:x.spec}))},q.length==1?q[0].title:q.length+' clipuri',{n:q.length});L.rq='[]';rqUI();renderEdt();toast(q.length==1?'Se randează în fundal. Apare în Clipuri.':q.length+' clipuri se randează împreună. Apar în Clipuri.',5000)}
+ catch(e){toast(e.message,5500);rqSheet()}finally{RQB=0}}
+{const ce=closeEd,oe=openEditor;closeEd=function(){const r=ce.apply(this,arguments);rqUI();return r};openEditor=function(){const r=oe.apply(this,arguments);rqUI();return r}}
+{const tb=tab;tab=function(){const r=tb.apply(this,arguments);rqUI();return r}}rqUI();
 renderSec&&0;
 if(location.hash.startsWith('#c=')){try{S=JSON.parse(atob(location.hash.slice(3).replace(/-/g,'+').replace(/_/g,'/')));L.k=JSON.stringify(S);history.replaceState(null,'',location.pathname);setTimeout(()=>toast('Conectat ✓ Cheile se încarcă automat'),400)}catch{}}
 $('#u').value=L.u||'';$('#u').addEventListener('input',e=>{L.u=e.target.value});check().then(()=>{if(S.t)loadIdeas(L.an)});if(!S.t)tab('set');else if(L.tab&&L.tab!='ideas')tab(L.tab);renderJobs();pollJobs();

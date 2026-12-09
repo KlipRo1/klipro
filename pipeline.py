@@ -403,7 +403,7 @@ def qc(i, D):
             r = sp.run(['ffmpeg', '-v', 'info', '-i', f, '-vn', '-af', 'volumedetect', '-f', 'null', '-'], capture_output=True, text=True).stderr
             m = re.search(r'mean_volume:\s*(-?[\d.]+) dB', r)
             if m and float(m.group(1)) < -45: bad.append(f'audio aproape mut ({m.group(1)} dB)')
-        r = sp.run(['ffmpeg', '-v', 'info', '-i', f, '-an', '-vf', 'blackdetect=d=1.0:pix_th=0.10', '-f', 'null', '-'], capture_output=True, text=True).stderr
+        r = sp.run(['ffmpeg', '-v', 'info', '-i', f, '-an', '-vf', 'scale=108:-2,blackdetect=d=1.0:pix_th=0.10', '-f', 'null', '-'], capture_output=True, text=True).stderr
         bl = [float(x) for x in re.findall(r'black_duration:([\d.]+)', r)]
         if bl and max(bl) >= 1.0: warn.append(f'cadre negre {max(bl):.1f}s')
     except Exception as e: warn.append(f'qc indisponibil: {e}')
@@ -649,71 +649,132 @@ def prepare():
 
 # ======================= 3. RANDARE: clipul din editor =======================
 def render():
-    spec = J['spec']; pid = J['pid']; style = spec.get('style', {}); J.update(style)
-    prog(8, 'Iau fișierul sursă'); T3 = time.time()
-    r = requests.get(f"https://api.github.com/repos/{os.environ.get('OWNER')}/klipro-storage/contents/{pid}/master.mp4?ref=clips", headers={'Authorization': 'Bearer ' + os.environ.get('STORAGE_TOKEN', ''), 'Accept': 'application/vnd.github.raw+json'}, stream=True, timeout=300)
-    if r.status_code != 200: fail('master', f'sursa {pid} nu mai există ({r.status_code}). Deschide ideea din nou.')
-    with open('seg0.mp4', 'wb') as fo:
-        for ch in r.iter_content(1 << 20): fo.write(ch)
-    mark('sursa', T3); w, h, fps, dur = probe('seg0.mp4'); cw = min(w, int(h * 9 / 16) // 2 * 2)
-    a = max(0.0, float(spec['a'])); b = min(dur, float(spec['b'])); D = b - a; sn = lambda t: round(t * fps) / fps; a = sn(a); b = sn(b); D = b - a
-    if D < 3: fail('render', 'clip prea scurt')
-    sc = sorted(spec.get('scenes') or [{'a': 0, 'b': dur, 'mode': 'crop'}], key=lambda s: s['a'])
-    bounds = sorted({a, b, *[sn(s['a']) for s in sc if a + 0.3 < s['a'] < b - 0.3]}); subs = []; TW = {}; TXS = {}
-    for x, y in zip(bounds, bounds[1:]):
-        if y - x < 2 / fps: continue
-        mid = (x + y) / 2; s_ = next((s for s in sc if s['a'] <= mid < s['b']), sc[-1]); mode = s_.get('mode', 'crop')
-        if mode == 'split' and not s_.get('fa'): mode = 'wide'
-        if mode == 'split':
-            fa = [list(q) for q in s_['fa']]; c2 = two_crops(fa, w, h); tr = [[], []]
-            for k in (0, 1):
-                for t_, cx in (s_.get('tr2') or [[], []])[k]: tr[k].append((t_, float(np.clip(cx * w - c2[0][0] / 2, 0, w - c2[0][0]))))
-            TW[id(fa)] = tr; md = ('two', fa)
-        elif mode == 'wide': md = ('wide', None)
-        else:
-            key = ('s', id(s_)); md = ('one', key)
-            if s_.get('mx') is not None: TXS[key] = [(x, float(np.clip(s_['mx'] * w - cw / 2, 0, w - cw)))]
-            else: TXS[key] = [(t_, float(np.clip(cx * w - cw / 2, 0, w - cw))) for t_, cx in (s_.get('tr') or [])] or [(x, float(np.clip(s_.get('cx', 0.5) * w - cw / 2, 0, w - cw)))]
-        subs.append({'a': x, 'b': y, 'mode': md})
-        print(f'scena [{x:.1f}-{y:.1f}s] -> {mode}', flush=True)
-    if not subs: subs = [{'a': a, 'b': b, 'mode': ('one', None)}]
-    def Xf(sb):
-        if sb['mode'][0] == 'two': return xf2(TW, sb, w, h)
-        P_ = [(tt, x) for tt, x in TXS.get(sb['mode'][1], []) if sb['a'] - 0.5 <= tt <= sb['b'] + 0.5]
-        if not P_: return f'{(w - cw) / 2:.1f}'
-        if len(P_) == 1 or J.get('fix'): return f'{float(np.median([x for _, x in P_])):.1f}'
-        pts = [(max(0.0, tt - sb['a']), float(y)) for tt, y in P_]
-        return xexpr(pts, f'{pts[0][1]:.1f}')
-    words = [x for x in spec.get('words', []) if a - 0.15 <= x[1] and x[2] <= b + 0.2]
-    CW = [(u, max(0.0, s - a), min(D, e - a)) for u, s, e in words]; CW = [(u, s, e if e > s else s + 0.2) for u, s, e in CW]
-    splits = [(sb['a'] - a, sb['b'] - a) for sb in subs if sb['mode'][0] == 'two']
-    hook = (spec.get('hook') or '').strip(); c = {'hook': hook, 'keys': spec.get('keys', [])}
-    J['hook'] = bool(hook) and style.get('hook', True)
-    open('c0.ass', 'w').write(ass(c, CW, D, splits)); get_fonts()
-    fg = fgraph(0, [(a, b)], [subs], [0.0], w, h, cw, lambda off, ln: None, Xf)
-    tail = ',ass=c0.ass:fontsdir=fonts[vo]'; assert fg.endswith(tail)
-    ins = []; extra = ''; n_b = 0; last = 'vb0'
-    for k, bi in enumerate(spec.get('broll', [])):
-        ra = max(0.0, float(bi['a']) - a); rb = min(D, float(bi['b']) - a)
-        if rb - ra < 0.5: continue
+    """Randare in LOT: items = [{pid, spec}, ...] (sau vechiul {pid, spec}). Un singur job = o singura instalare,
+    sursele se iau in paralel, clipurile se randeaza cate W odata, un singur publish la sfarsit."""
+    global SOFT
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+    items = J.get('items') or [{'pid': J['pid'], 'spec': J['spec']}]
+    BASE = dict(J); NI = len(items); ncpu = os.cpu_count() or 2
+    W = 1 if NI == 1 else (3 if ncpu >= 4 else 2 if ncpu >= 2 else 1); W = min(W, NI); TH = max(2, -(-ncpu // W))
+    own = os.environ.get('OWNER'); hd = {'Authorization': 'Bearer ' + os.environ.get('STORAGE_TOKEN', ''), 'Accept': 'application/vnd.github.raw+json'}
+    prog(6, f'Iau sursele ({NI} clip{"uri" if NI != 1 else ""})'); T3 = time.time()
+    pids = sorted({it['pid'] for it in items}); MF = {}; PR = {}
+    def dl(pid):
+        fn = f'master_{pids.index(pid)}.mp4'; last = 0
+        for t in range(3):
+            try:
+                r = requests.get(f'https://api.github.com/repos/{own}/klipro-storage/contents/{pid}/master.mp4?ref=clips', headers=hd, stream=True, timeout=(15, 120))
+                last = r.status_code
+                if r.status_code == 404: break
+                if r.status_code != 200: time.sleep(2 + 3 * t); continue
+                with open(fn, 'wb') as fo:
+                    for ch in r.iter_content(1 << 20): fo.write(ch)
+                return pid, fn, 200
+            except Exception as e: last = repr(e)[:60]; time.sleep(2 + 3 * t)
+        return pid, None, last
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        for pid, fn, st in ex.map(dl, pids):
+            if fn: MF[pid] = fn; PR[pid] = probe(fn)
+            else: print(f'sursa {pid} lipsa ({st})', flush=True)
+    mark('sursa', T3)
+    # B-roll prefetch in paralel
+    BR = {}
+    def dlb(a):
+        n, k, url = a; fn = f'b{n}_{k}.mp4'
         try:
-            rr = requests.get(bi['url'], timeout=90, stream=True); assert rr.status_code == 200
-            fn = f'b{k}.mp4'
+            rr = requests.get(url, timeout=(10, 40), stream=True); assert rr.status_code == 200
             with open(fn, 'wb') as fo:
                 for ch in rr.iter_content(1 << 20): fo.write(ch)
-            assert os.path.getsize(fn) > 20000 and os.path.getsize(fn) < 60 * 1024 * 1024
-        except Exception as e: print('b-roll', k, 'nu s-a putut lua:', e, flush=True); continue
-        n_b += 1; ins += ['-i', fn]; ix = n_b
-        extra += f"[{ix}:v]fps=30,trim=duration={rb - ra:.3f},setpts=PTS-STARTPTS+{ra:.3f}/TB,scale={OW}:{OH}:force_original_aspect_ratio=increase,crop={OW}:{OH},setsar=1[bk{ix}];[{last}][bk{ix}]overlay=enable='between(t,{ra:.3f},{rb:.3f})':eof_action=pass[vb{ix}];"; last = f'vb{ix}'
-    fg = fg[:-len(tail)] + '[vb0];' + extra + f'[{last}]ass=c0.ass:fontsdir=fonts[vo]'
-    open('fg0.txt', 'w').write(fg); prog(30, 'Randez clipul 1080x1920'); T5 = time.time()
-    sp.run(['ffmpeg', '-y', '-v', 'error', '-f', 'lavfi', '-i', 'anullsrc=d=0.1', *ins, '-filter_complex_script', 'fg0.txt', '-map', '[vo]', '-map', '[ac]', '-c:v', 'libx264', '-preset', 'veryfast', '-profile:v', 'high', '-crf', '19', '-maxrate', '9M', '-bufsize', '18M', '-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart', '-c:a', 'aac', '-b:a', '160k', f'{OUT}/clip1.mp4'], check=True)
+            assert 20000 < os.path.getsize(fn) < 60 * 1024 * 1024
+            return (n, k), fn
+        except Exception as e: print('b-roll', n, k, 'nu s-a putut lua:', repr(e)[:80], flush=True); return (n, k), None
+    want = [(n, k, bi['url']) for n, it in enumerate(items) for k, bi in enumerate(it['spec'].get('broll', []))]
+    if want:
+        with ThreadPoolExecutor(max_workers=6) as ex: BR = dict(ex.map(dlb, want))
+    get_fonts(); SOFT = True; T4 = time.time(); built = []; fails = []
+    for n, it in enumerate(items):
+        spec = it['spec']; pid = it['pid']; ttl = spec.get('title') or f'clip {n + 1}'
+        try:
+            if pid not in MF: raise RuntimeError('sursa nu mai există (au trecut 48 h)')
+            J.clear(); J.update(BASE); style = spec.get('style', {}); J.update(style)
+            f0 = MF[pid]; w, h, fps, dur = PR[pid]; cw = min(w, int(h * 9 / 16) // 2 * 2)
+            try: os.remove(f'seg{n}.mp4')
+            except OSError: pass
+            os.symlink(os.path.abspath(f0), f'seg{n}.mp4')
+            a = max(0.0, float(spec['a'])); b = min(dur, float(spec['b'])); sn = lambda t: round(t * fps) / fps; a = sn(a); b = sn(b); D = b - a
+            if D < 3: raise RuntimeError('clip prea scurt')
+            sc = sorted(spec.get('scenes') or [{'a': 0, 'b': dur, 'mode': 'crop'}], key=lambda s: s['a'])
+            bounds = sorted({a, b, *[sn(s['a']) for s in sc if a + 0.3 < s['a'] < b - 0.3]}); subs = []; TW = {}; TXS = {}
+            for x, y in zip(bounds, bounds[1:]):
+                if y - x < 2 / fps: continue
+                mid = (x + y) / 2; s_ = next((s for s in sc if s['a'] <= mid < s['b']), sc[-1]); mode = s_.get('mode', 'crop')
+                if mode == 'split' and not s_.get('fa'): mode = 'wide'
+                if mode == 'split':
+                    fa = [list(q) for q in s_['fa']]; c2 = two_crops(fa, w, h); tr = [[], []]
+                    for k in (0, 1):
+                        for t_, cx in (s_.get('tr2') or [[], []])[k]: tr[k].append((t_, float(np.clip(cx * w - c2[0][0] / 2, 0, w - c2[0][0]))))
+                    TW[id(fa)] = tr; md = ('two', fa)
+                elif mode == 'wide': md = ('wide', None)
+                else:
+                    key = ('s', id(s_)); md = ('one', key)
+                    if s_.get('mx') is not None: TXS[key] = [(x, float(np.clip(s_['mx'] * w - cw / 2, 0, w - cw)))]
+                    else: TXS[key] = [(t_, float(np.clip(cx * w - cw / 2, 0, w - cw))) for t_, cx in (s_.get('tr') or [])] or [(x, float(np.clip(s_.get('cx', 0.5) * w - cw / 2, 0, w - cw)))]
+                subs.append({'a': x, 'b': y, 'mode': md})
+                print(f'clip {n + 1}: scena [{x:.1f}-{y:.1f}s] -> {mode}', flush=True)
+            if not subs: subs = [{'a': a, 'b': b, 'mode': ('one', None)}]
+            def Xf(sb):
+                if sb['mode'][0] == 'two': return xf2(TW, sb, w, h)
+                P_ = [(tt, x) for tt, x in TXS.get(sb['mode'][1], []) if sb['a'] - 0.5 <= tt <= sb['b'] + 0.5]
+                if not P_: return f'{(w - cw) / 2:.1f}'
+                if len(P_) == 1 or J.get('fix'): return f'{float(np.median([x for _, x in P_])):.1f}'
+                pts = [(max(0.0, tt - sb['a']), float(y)) for tt, y in P_]
+                return xexpr(pts, f'{pts[0][1]:.1f}')
+            words = [x for x in spec.get('words', []) if a - 0.15 <= x[1] and x[2] <= b + 0.2]
+            CW = [(u, max(0.0, s - a), min(D, e - a)) for u, s, e in words]; CW = [(u, s, e if e > s else s + 0.2) for u, s, e in CW]
+            splits = [(sb['a'] - a, sb['b'] - a) for sb in subs if sb['mode'][0] == 'two']
+            hook = (spec.get('hook') or '').strip(); c = {'hook': hook, 'keys': spec.get('keys', [])}
+            J['hook'] = bool(hook) and style.get('hook', True)
+            open(f'c{n}.ass', 'w').write(ass(c, CW, D, splits))
+            fg = fgraph(n, [(a, b)], [subs], [0.0], w, h, cw, lambda off, ln: None, Xf)
+            tail = f',ass=c{n}.ass:fontsdir=fonts[vo]'; assert fg.endswith(tail)
+            ins = []; extra = ''; n_b = 0; last = 'vb0'
+            for k, bi in enumerate(spec.get('broll', [])):
+                ra = max(0.0, float(bi['a']) - a); rb = min(D, float(bi['b']) - a); fn = BR.get((n, k))
+                if rb - ra < 0.5 or not fn: continue
+                n_b += 1; ins += ['-i', fn]; ix = n_b
+                extra += f"[{ix}:v]fps=30,trim=duration={rb - ra:.3f},setpts=PTS-STARTPTS+{ra:.3f}/TB,scale={OW}:{OH}:force_original_aspect_ratio=increase,crop={OW}:{OH},setsar=1[bk{ix}];[{last}][bk{ix}]overlay=enable='between(t,{ra:.3f},{rb:.3f})':eof_action=pass[vb{ix}];"; last = f'vb{ix}'
+            fg = fg[:-len(tail)] + '[vb0];' + extra + f'[{last}]ass=c{n}.ass:fontsdir=fonts[vo]'
+            open(f'fg{n}.txt', 'w').write(fg)
+            cmd = ['ffmpeg', '-y', '-v', 'error', '-f', 'lavfi', '-i', 'anullsrc=d=0.1', *ins, '-filter_complex_script', f'fg{n}.txt', '-map', '[vo]', '-map', '[ac]', '-c:v', 'libx264', '-preset', 'veryfast', '-profile:v', 'high', '-crf', '19', '-maxrate', '9M', '-bufsize', '18M', '-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-threads', str(TH), '-movflags', '+faststart', '-c:a', 'aac', '-b:a', '160k', f'{OUT}/clip{n + 1}.mp4']
+            built.append({'n': n, 'D': D, 'h': h, 'cmd': cmd, 'hook': hook, 'spec': spec, 'ttl': ttl})
+        except Exception as e:
+            print(f'clip {n + 1} nu se poate pregăti: {e!r}', flush=True); fails.append({'title': ttl, 'why': str(e)[:140]})
+    SOFT = False; mark('pregatire', T4)
+    if not built: fail('render', '; '.join(f['why'] for f in fails) or 'nimic de randat')
+    def work(bt):
+        t = time.time(); n = bt['n']; r = sp.run(bt['cmd'], capture_output=True, text=True)
+        if r.returncode != 0: return bt, False, 'ffmpeg: ' + (r.stderr or '')[-240:], [], round(time.time() - t)
+        sp.run(['ffmpeg', '-y', '-v', 'error', '-ss', '1.0', '-i', f'{OUT}/clip{n + 1}.mp4', '-frames:v', '1', '-vf', 'scale=360:-2', '-q:v', '4', f'{OUT}/thumb{n + 1}.jpg'])
+        bad, warn = qc(n, bt['D'])
+        return bt, not bad, '; '.join(bad), warn, round(time.time() - t)
+    prog(30, f'Randez {len(built)} clip{"uri" if len(built) != 1 else ""} 1080x1920 ({W} odată)'); T5 = time.time(); ok = []; secs = {}; done = 0
+    with ThreadPoolExecutor(max_workers=W) as ex:
+        for fu in as_completed([ex.submit(work, bt) for bt in built]):
+            bt, good, why, warn, s_ = fu.result(); done += 1; secs[bt['n'] + 1] = s_
+            if good: ok.append((bt, warn))
+            else:
+                fails.append({'title': bt['ttl'], 'why': why[:200]})
+                for fx in (f'{OUT}/clip{bt["n"] + 1}.mp4', f'{OUT}/thumb{bt["n"] + 1}.jpg'):
+                    try: os.remove(fx)
+                    except OSError: pass
+            print(f'clip {bt["n"] + 1}: {"ok" if good else "EȘUAT " + why[:80]} în {s_}s', flush=True)
+            prog(30 + int(65 * done / len(built)), f'Randat {done}/{len(built)}')
     mark('randare', T5)
-    sp.run(['ffmpeg', '-y', '-v', 'error', '-ss', '1.0', '-i', f'{OUT}/clip1.mp4', '-frames:v', '1', '-vf', 'scale=360:-2', '-q:v', '4', f'{OUT}/thumb1.jpg'])
-    bad, warn = qc(0, D)
-    if bad: fail('render', 'control calitate: ' + '; '.join(bad))
-    meta = [{'file': 'clip1.mp4', 'hook': hook, 'desc': spec.get('desc', ''), 'reason': spec.get('title', ''), 'score': spec.get('score', 0), 'dur': round(D, 1), 'src_h': h, 'qc': warn}]
-    json.dump(meta, open(OUT + '/meta.json', 'w'), ensure_ascii=False); open(OUT + '/dest.txt', 'w').write(JOB); done_ok({'n': 1}, 'clips')
+    if not ok: fail('render', 'control calitate: ' + '; '.join(f['why'] for f in fails)[:240])
+    ok.sort(key=lambda z: z[0]['n'])
+    meta = [{'file': f'clip{bt["n"] + 1}.mp4', 'hook': bt['hook'], 'desc': bt['spec'].get('desc', ''), 'reason': bt['spec'].get('title', ''), 'score': bt['spec'].get('score', 0), 'dur': round(bt['D'], 1), 'src_h': bt['h'], 'qc': warn} for bt, warn in ok]
+    json.dump(meta, open(OUT + '/meta.json', 'w'), ensure_ascii=False); open(OUT + '/dest.txt', 'w').write(JOB)
+    done_ok({'n': len(ok), 'failed': fails, 'workers': W, 'cpu': ncpu, 'clip_s': secs}, 'clips')
 
 try:
     {'analyze': analyze, 'prepare': prepare, 'render': render}[MODE]()
