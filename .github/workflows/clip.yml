@@ -34,7 +34,7 @@ jobs:
           T0=$(date +%s)
           ( sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ffmpeg fontconfig fonts-dejavu-core fonts-montserrat; rc=$?; echo "apt: $(( $(date +%s) - T0 ))s"; exit $rc ) > /tmp/apt.log 2>&1 &
           PA=$!
-          ( pip install -q -U "yt-dlp[default]" bgutil-ytdlp-pot-provider requests opencv-python-headless==4.10.0.84 numpy; rc=$?; echo "pip: $(( $(date +%s) - T0 ))s"; exit $rc ) > /tmp/pip.log 2>&1 &
+          ( if [ "$MODE" = render ]; then pip install -q requests opencv-python-headless==4.10.0.84 numpy; else pip install -q -U "yt-dlp[default]" bgutil-ytdlp-pot-provider requests opencv-python-headless==4.10.0.84 numpy; fi; rc=$?; echo "pip: $(( $(date +%s) - T0 ))s"; exit $rc ) > /tmp/pip.log 2>&1 &
           PP=$!
           ( if [ "$MODE" != render ]; then docker pull -q brainicism/bgutil-ytdlp-pot-provider >/dev/null && docker run -d --init -p 4416:4416 brainicism/bgutil-ytdlp-pot-provider >/dev/null; fi; echo "docker: $(( $(date +%s) - T0 ))s" ) > /tmp/bg.log 2>&1 &
           PD=$!
@@ -53,6 +53,7 @@ jobs:
       - name: verifica 1
         id: r1
         run: |
+          if [ "${{ steps.md.outputs.m }}" = render ]; then echo go=0 >> $GITHUB_OUTPUT; echo ck=0 >> $GITHUB_OUTPUT; exit 0; fi
           if grep -qE '"code": "(cookies|download|render)"' out/result.json 2>/dev/null; then echo go=1 >> $GITHUB_OUTPUT; else echo go=0 >> $GITHUB_OUTPUT; fi
           if [ -s storage/cookies.txt ]; then echo ck=1 >> $GITHUB_OUTPUT; else echo ck=0 >> $GITHUB_OUTPUT; fi
       - uses: viperadnan-git/setup-warp@v1
