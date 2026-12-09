@@ -1,0 +1,5 @@
+yt-dlp[default]
+bgutil-ytdlp-pot-provider
+requests
+opencv-python-headless==4.10.0.84
+numpy

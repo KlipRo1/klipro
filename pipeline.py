@@ -555,16 +555,26 @@ def auto_prepare(ideas):
     if not ok_: return  # lasa publicarea normala din workflow sa incerce din nou
     os.remove(OUT + '/kind.txt')  # deja publicat; workflow-ul nu mai republica
     ready = 0; prog(40, 'Idei salvate. Pregătesc momentele…', ideas=1, ready=0); SOFT = True
+    from concurrent.futures import ThreadPoolExecutor
+    def pre(k):
+        if k >= n: return
+        try: dl_segment(max(0.0, ideas[k]['start'] - 6), ideas[k]['end'] + 6, f'seg{k}')
+        except BaseException as e: print('descarcare anticipata esuata', k, e, flush=True); [os.remove(z) for z in glob.glob(f'seg{k}.*')]
+    ex = ThreadPoolExecutor(1); nxt = ex.submit(pre, 0)
     for i, idea in enumerate(ideas):
         if time.time() - T > 110 * 60: print('timp depasit, opresc pregatirea automata', flush=True); break
-        od = f'auto/{i}'; shutil.rmtree(od, ignore_errors=True)
-        for z in glob.glob('seg0.*') + glob.glob('low_seg0.*'): os.remove(z)
+        od = f'auto/{i}'; shutil.rmtree(od, ignore_errors=True); nxt.result(); nxt = ex.submit(pre, i + 1)
         def pg(p, t, i=i): prog(int(40 + (i + p / 100) / n * 58), f'{i + 1}/{n}: {t}', ideas=1, ready=ready)
         try:
-            prepare_one(idea, od, f'{JOB}_{i}', JOB, pg, True)
+            prepare_one(idea, od, f'{JOB}_{i}', JOB, pg, True, f'seg{i}')
             if pub(od): ready += 1
         except Exception as e: print('ideea', i, 'nu s-a pregatit:', e, flush=True)
-        shutil.rmtree(od, ignore_errors=True); prog(int(40 + (i + 1) / n * 58), f'{i + 1}/{n} gata', ideas=1, ready=ready)
+        shutil.rmtree(od, ignore_errors=True)
+        for z in glob.glob(f'seg{i}.*') + glob.glob(f'low_seg{i}.*'): os.remove(z)
+        prog(int(40 + (i + 1) / n * 58), f'{i + 1}/{n} gata', ideas=1, ready=ready)
+    try: nxt.result()
+    except BaseException: pass
+    ex.shutdown(wait=False)
     SOFT = False; prog(99, 'Gata', ideas=1, ready=ready)
 
 # ======================= 2. PREGATIRE: o idee -> proxy + master + scene =======================
@@ -594,16 +604,19 @@ def smooth(v, k=5):
     v = np.array(v, float)
     return np.convolve(np.pad(v, k // 2, mode='edge'), np.ones(k) / k, mode='valid') if len(v) >= 3 else v
 MODELS = False
-def prepare_one(idea, out, pid, aid, pg=None, auto=False):
+def prepare_one(idea, out, pid, aid, pg=None, auto=False, seg='seg0'):
     global MODELS
     prog_ = pg or prog; os.makedirs(out, exist_ok=True)
     s0 = max(0.0, idea['start'] - 6); e0 = idea['end'] + 6
-    prog_(5, 'Descarc momentul din YouTube'); T3 = time.time(); dl_segment(s0, e0); mark('descarcare', T3)
-    w, h, fps, dur = probe('seg0.mp4'); cw = min(w, int(h * 9 / 16) // 2 * 2)
+    T3 = time.time()
+    if not os.path.exists(f'{seg}.mp4'): prog_(5, 'Descarc momentul din YouTube'); dl_segment(s0, e0, seg)
+    mark('descarcare', T3)
+    w, h, fps, dur = probe(f'{seg}.mp4'); cw = min(w, int(h * 9 / 16) // 2 * 2)
     prog_(35, 'Fac previzualizarea pentru editor')
-    sp.run(['ffmpeg', '-y', '-v', 'error', '-i', 'seg0.mp4', '-c:v', 'libx264', '-preset', 'veryfast', *(['-crf', '25', '-maxrate', '4M', '-bufsize', '8M'] if auto else ['-crf', '23', '-maxrate', '6M', '-bufsize', '12M']), '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', f'{out}/master.mp4'], check=True)
-    ph = min(540, h) // 2 * 2
-    sp.run(['ffmpeg', '-y', '-v', 'error', '-i', f'{out}/master.mp4', '-vf', f'scale=-2:{ph}', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28', '-g', '15', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '80k', '-movflags', '+faststart', f'{out}/proxy.mp4'], check=True)
+    ph = min(540, h) // 2 * 2; rt = ['-crf', '25', '-maxrate', '4M', '-bufsize', '8M'] if auto else ['-crf', '23', '-maxrate', '6M', '-bufsize', '12M']
+    sp.run(['ffmpeg', '-y', '-v', 'error', '-i', f'{seg}.mp4', '-filter_complex', f'[0:v]split=2[a][b];[b]scale=-2:{ph}[p]',
+            '-map', '[a]', '-map', '0:a?', '-c:v', 'libx264', '-preset', 'veryfast', *rt, '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', f'{out}/master.mp4',
+            '-map', '[p]', '-map', '0:a?', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28', '-g', '15', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '80k', '-movflags', '+faststart', f'{out}/proxy.mp4'], check=True)
     prog_(55, 'Detectez scenele și oamenii'); T4 = time.time()
     if not MODELS: load_models(); MODELS = True
     from concurrent.futures import ThreadPoolExecutor
