@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: old, all sau import
+        description: old (mai vechi de 48 h) sau all (sterge tot)
         default: old
 jobs:
   c:
@@ -15,6 +15,5 @@ jobs:
       - name: clean
         env:
           STORAGE_TOKEN: ${{ secrets.STORAGE_TOKEN }}
-          GH_TOKEN: ${{ secrets.STORAGE_TOKEN }}
           OWNER: ${{ github.repository_owner }}
         run: python3 store.py ${{ inputs.mode || 'old' }}
