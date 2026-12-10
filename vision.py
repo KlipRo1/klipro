@@ -1,0 +1,143 @@
+# KLIPRO - viziune: fete (YuNet), oameni (YOLOX nano), scene, decizia de cadrare (plin / larg / split) si urmarirea.
+import os, re, requests, subprocess as sp, cv2, numpy as np
+from common import OW, OH
+YU = None; PNET = None
+def xexpr(pts, X0):
+    if not pts: return X0
+    X = f'{pts[-1][1]:.1f}'
+    for (ta, xa), (tb, xb) in reversed(list(zip(pts, pts[1:]))):
+        if tb - ta > 1e-3: X = f'if(lt(t,{tb:.3f}),{xa:.1f}+({xb - xa:.1f})*(t-{ta:.3f})/{tb - ta:.3f},{X})'
+    return f'if(lt(t,{pts[0][0]:.3f}),{pts[0][1]:.1f},{X})'
+def fill_faces(out):
+    """o fata vazuta in cadrul dinainte SI in cel de dupa, dar ratata la mijloc, se pune la loc (detectorul clipeste); nu inventeaza fete la taieturi"""
+    def near(p, q): return abs(p[0] - q[0]) < 0.6 * max(p[2], q[2]) and abs(p[1] - q[1]) < 0.6 * max(p[3], q[3])
+    res = []
+    for k, fl in enumerate(out):
+        cur = list(fl)
+        if 0 < k < len(out) - 1:
+            for p in out[k - 1]:
+                m = next((q for q in out[k + 1] if near(p, q)), None)
+                if m is not None and not any(near(p, c) for c in cur): cur.append(tuple((a + b) / 2 for a, b in zip(p, m)))
+        res.append(sorted(cur))
+    return res
+def persons(im, w, h, sw, sh):
+    """YOLOX nano (clasa 'person'), intrare 416: intoarce casete (x, y, lat, inalt, scor) in coordonatele sursei"""
+    if PNET is None: return []
+    S = 416; r = min(S / sh, S / sw); nh, nw = int(sh * r), int(sw * r)
+    pad = np.full((S, S, 3), 114, np.uint8); pad[:nh, :nw] = cv2.resize(im, (nw, nh))
+    PNET.setInput(pad.astype(np.float32).transpose(2, 0, 1)[None]); o = PNET.forward()[0]
+    gs = []; ss = []
+    for st in (8, 16, 32):
+        n = S // st; xv, yv = np.meshgrid(np.arange(n), np.arange(n)); gs.append(np.stack((xv, yv), 2).reshape(-1, 2)); ss.append(np.full((n * n, 1), st))
+    g = np.concatenate(gs); st = np.concatenate(ss)
+    if len(g) != len(o): return []
+    xy = (o[:, :2] + g) * st; wh = np.exp(np.clip(o[:, 2:4], -10, 6)) * st; sc = o[:, 4] * o[:, 5]; k = sc > 0.35
+    if not k.any(): return []
+    bx = np.concatenate([xy[k] - wh[k] / 2, wh[k]], 1) / r; s_ = sc[k]
+    idx = cv2.dnn.NMSBoxes(bx.tolist(), s_.tolist(), 0.35, 0.45)
+    return [(float(bx[i][0] * w / sw), float(bx[i][1] * h / sh), float(bx[i][2] * w / sw), float(bx[i][3] * h / sh), float(s_[i])) for i in np.array(idx).flatten()]
+def heads_from(faces, pers, w, h):
+    """capuri = fete detectate + (pentru oamenii mari fara fata detectata) un cap estimat din casuta corpului. (cx, cy, lat, inalt, apropiere)"""
+    out = [(q[0], q[1], q[2], q[3], q[2] / w) for q in faces]
+    for (x, y, bw, bh, sc) in pers:
+        if bh < 0.30 * h or sc < 0.40: continue
+        if any(x - 0.1 * bw <= q[0] <= x + 1.1 * bw and y - 0.1 * bh <= q[1] <= y + 0.7 * bh for q in faces): continue
+        fw = 0.18 * bh; out.append((x + bw / 2, y + 0.12 * bh, fw, 1.25 * fw, 0.18 * bh / h))
+    return out
+def faces_for(f, a0, dur, w, h):
+    sw = 640 if w / h >= 1.3 else 480; sh = int(h * sw / w) // 2 * 2  # cadre largi: fetele sunt mici, deci rezolutie mai mare
+    raw = sp.run(['ffmpeg', '-v', 'error', '-ss', str(a0), '-t', str(dur), '-i', f, '-vf', f'fps=3,scale={sw}:{sh}', '-pix_fmt', 'bgr24', '-f', 'rawvideo', '-'], capture_output=True).stdout
+    fs = sw * sh * 3; n = len(raw) // fs
+    det = cv2.FaceDetectorYN.create(YU, '', (sw, sh), 0.5, 0.3, 5000) if YU else cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
+    nof = (not YU) and det.empty()
+    out = []; wide = w / h >= 1.3
+    for k in range(n):
+        im = np.frombuffer(raw, np.uint8, fs, k * fs).reshape(sh, sw, 3); r = []
+        if not nof:
+            if YU: r = det.detect(im)[1]; r = [] if r is None else r
+            else: r = det.detectMultiScale(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY), 1.15, 4, minSize=(16, 16))
+        fc = sorted(((q[0] + q[2] / 2) * w / sw, (q[1] + q[3] / 2) * h / sh, q[2] * w / sw, q[3] * h / sh) for q in r if q[2] * w / sw >= 0.03 * w)
+        try: pr = persons(im, w, h, sw, sh) if (wide and PNET is not None) else []
+        except Exception as e: pr = []
+        out.append(sorted(heads_from(fc, pr, w, h)))
+    return fill_faces(out)
+def shots(f, a0, dur):
+    try:
+        r = sp.run(['ffmpeg', '-v', 'info', '-ss', str(a0), '-t', str(dur), '-i', f, '-vf', "scale=320:-2,select='gt(scene,0.30)',showinfo", '-an', '-f', 'null', '-'], capture_output=True, text=True)
+        return sorted(float(x) + a0 for x in re.findall(r'pts_time:([0-9.]+)', r.stderr))
+    except Exception: return []
+def runs(smp, a0, x, y):
+    idx = [j for j in range(len(smp)) if x <= a0 + j / 3 < y]
+    if len(idx) < 7: return []
+    c = [len(smp[j]) for j in idx]; mf = [int(np.median(c[max(0, k - 1):k + 2])) for k in range(len(c))]; out = []; last = 0
+    for k in range(3, len(mf) - 2):
+        if mf[k] != mf[k - 1] and len(set(mf[k:k + 3])) == 1 and k - last >= 3 and len(mf) - k >= 3: out.append(a0 + idx[k] / 3); last = k
+    return out
+def spn(fs): return max(q[0] + q[2] / 2 for q in fs) - min(q[0] - q[2] / 2 for q in fs)
+def decide(S, w, h, cw, layout='auto'):
+    """1 om = ecran plin 9:16 pe el. 2+ oameni = cadru larg (toti se vad). Doua fete care incap in crop primesc ('one','multi'): crop FARA zoom."""
+    cnt = [len(x) for x in S]; n = int(np.median(cnt)) if S else 0
+    # 2+ oameni daca cel putin 25% din cadre ii vad (detectorul rateaza fete in profil / care se uita in jos)
+    if len(cnt) >= 3:
+        n2 = max([c for c in set(cnt) if sum(k >= c for k in cnt) >= 0.25 * len(cnt)] or [0])
+        if n2 > n and sum(k >= n2 for k in cnt) >= 2: n = n2
+    if layout == 'crop' or n == 0 or w / h < 1.3: return ('one', None)
+    if n == 1:
+        # chiar daca mediana e 1: daca in destule cadre se vad 2 fete departate, nu mai taiem pe unul
+        far = sum(1 for x in S if len(x) >= 2 and spn(x) > 0.6 * cw)
+        if far < max(2, 0.2 * len(S)): return ('one', None)
+        n = 2
+    fr = [x for x in S if len(x) == n] or [x[:n] for x in S if len(x) >= n]
+    fa = np.mean([[list(fc) for fc in x] for x in fr], axis=0) if fr else None
+    if fa is None: return ('wide', None)
+    lay = layout
+    if n == 2 and lay == 'stack': return ('two', fa)
+    if lay == 'wide': return ('wide', fa)
+    unstable = sum(1 for x in S if len(x) >= 2 and spn(x) > 0.6 * cw) >= max(2, 0.2 * len(S))
+    # 2 fete apropiate, incap in crop cu rezerva => crop fara zoom
+    if spn(fa) <= cw * 0.6 and not unstable: return ('one', 'multi')
+    # 2 oameni departati, clari si stabili => split sus/jos (fiecare pe jumatate de ecran); altfel cadru larg
+    if n == 2 and lay == 'auto' and split_ok(S, fa, w, h): return ('two', fa)
+    return ('wide', fa)
+def split_ok(S, fa, w, h):
+    """split doar cand e sigur: ambele fete in >=60% din cadre, destul de mari, nu se plimba mult si cele 2 crop-uri nu se suprapun"""
+    fr = [x for x in S if len(x) == 2]
+    if len(fr) < 3 or len(fr) < 0.6 * len(S): return False
+    if min(float(np.mean([x[k][2] for x in fr])) for k in (0, 1)) < 0.05 * w: return False
+    c = two_crops(fa, w, h); cw2 = c[0][0]
+    for k in (0, 1):
+        xs = np.array([x[k][0] for x in fr]); lo, hi = np.percentile(xs, [10, 90])
+        if hi - lo > 0.3 * cw2: return False
+    ov = max(0, min(c[0][2], c[1][2]) + cw2 - max(c[0][2], c[1][2]))
+    return ov <= 0.25 * cw2 and abs(fa[0][0] - fa[1][0]) >= 0.5 * cw2
+def two_crops(fa, w, h):
+    ph = OH // 2; ar = OW / ph; ch = float(np.clip(np.mean([fc[3] for fc in fa]) * 4.6, 0.5 * h, h)); cw2 = ch * ar
+    if cw2 > w: cw2 = w; ch = cw2 / ar
+    return [(int(cw2) // 2 * 2, int(ch) // 2 * 2, int(np.clip(fc[0] - cw2 / 2, 0, w - cw2)) // 2 * 2, int(np.clip(fc[1] - 0.42 * ch, 0, h - ch)) // 2 * 2) for fc in fa[:2]]
+
+def xf2(TW, sb, w, h):
+    """x-ul fiecarui crop din split, urmarit in timp (netezit); fara date = pozitia medie fixa"""
+    fa = sb['mode'][1]; c = two_crops(fa, w, h); out = []
+    for k in (0, 1):
+        P_ = [(tt, x) for tt, x in TW.get(id(fa), [[], []])[k] if sb['a'] - 0.5 <= tt <= sb['b'] + 0.5]
+        if len(P_) < 2: out.append(f'{c[k][2]}'); continue
+        ys = np.array([x for _, x in P_]); kk = 7
+        if len(ys) >= 3: ys = np.convolve(np.pad(ys, kk // 2, mode='edge'), np.ones(kk) / kk, mode='valid')
+        pts = [(max(0.0, tt - sb['a']), float(y)) for (tt, _), y in zip(P_, ys)]
+        out.append(xexpr(pts, f'{pts[0][1]:.1f}'))
+    return out
+def load_models():
+    global YU, PNET
+    try:   # modelele se pastreaza intre rulari (actions/cache); se descarca doar daca lipsesc
+        if not (os.path.exists('yunet.onnx') and os.path.getsize('yunet.onnx') > 100000):
+            bb = requests.get('https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx', timeout=60).content
+            if len(bb) > 100000: open('yunet.onnx', 'wb').write(bb)
+        cv2.FaceDetectorYN.create('yunet.onnx', '', (320, 320), 0.6, 0.3, 5000); YU = 'yunet.onnx'
+    except Exception as e: YU = None; print('YuNet indisponibil, folosesc Haar:', e)
+    try:
+        if not (os.path.exists('yolox_nano.onnx') and os.path.getsize('yolox_nano.onnx') > 1000000):
+            bb = requests.get('https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_nano.onnx', timeout=90).content
+            if len(bb) > 1000000: open('yolox_nano.onnx', 'wb').write(bb)
+        PNET = cv2.dnn.readNetFromONNX('yolox_nano.onnx')
+    except Exception as e: PNET = None; print('detector de oameni indisponibil:', e)
+    print('detectoare: fete =', 'YuNet' if YU else 'Haar', '| oameni =', 'da' if PNET is not None else 'nu', flush=True)
