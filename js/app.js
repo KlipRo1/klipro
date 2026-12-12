@@ -1,6 +1,6 @@
 // KLIPRO - aplicatia: taburi, Generare, Stocare, lista Editor, Setari, pornire. (API/joburi: github.js | editor: editor.js)
 const MAIN=['gen','stor','edt','set'];
-function tab(n){MAIN.forEach((x,i)=>{$('#'+x).hidden=x!=n;$$('.dock button')[i].classList.toggle('on',x==n)});$('#ht').textContent={gen:'',stor:'Stocare',edt:'Editor',set:'Setări'}[n];L.tb=n;L.tab=n;scrollTo(0,0);if(n=='stor')load();if(n=='set')check();if(n=='edt')refreshIndex().then(renderEdt)}
+function tab(n){MAIN.forEach((x,i)=>{$('#'+x).hidden=x!=n;$$('.dock button')[i].classList.toggle('on',x==n)});$('#ht').textContent={gen:'',stor:'Stocare',edt:'Editor',set:'Setări'}[n];L.tab=n;scrollTo(0,0);if(n=='stor')load();if(n=='set')check();if(n=='edt')refreshIndex().then(renderEdt)}
 window.addEventListener('resize',()=>{if(E){fitCv();E.okey=null;E.redraw=1}});
 function setSeg(k,v){O[k]=String(v);const sg=$(`#gen .seg[data-k=${k}]`);if(sg)[...sg.children].forEach(x=>x.classList.toggle('on',x.dataset.v==String(v)))}
 document.addEventListener('click',e=>{const b=e.target.closest('#gen .seg button');if(b){setSeg(b.parentElement.dataset.k,b.dataset.v);return}const c=e.target.closest('#tpl .tcd');if(c){O.tpl=c.dataset.i;renderTpl()}});
@@ -15,7 +15,7 @@ async function saveOpts(o){const r=await api(`${R()}/contents/config.json`);if(r
 let GB=0;async function startGenerate(){if(GB)return;GB=1;const b=$('#gb');b.disabled=true;
  try{if(!S.t){toast('Conectează-te întâi în Setări');return tab('set')}
   const url=$('#u').value.trim();if(!/^https?:\/\/\S+$/.test(url))return toast('Lipește un link YouTube valid');
-  if(JOBS.some(j=>!j.done&&j.kind=='generate'&&j.url==url))return toast('Acest link se procesează deja.');
+  if(JOBS.some(j=>!j.done&&j.kind=='generate'&&vid(j.url)==vid(url)))return toast('Acest link se procesează deja.');
   const ln=O.len.split('-').map(Number),rules=$('#ru').value.trim();
   const job={url,rules,n:+O.n,min:ln[0],max:ln[1],quality:O.q,subs:O.subs=='1',hook:O.hook=='1',blur:O.blur=='1',kw:O.kw=='1',fx:O.fx=='1',style:styleOnly({...BASE,...TD,...TPL[+O.tpl]})};
   await saveOpts({rules,n:O.n,len:O.len,q:O.q,subs:O.subs,hook:O.hook,blur:O.blur,kw:O.kw,fx:O.fx,tpl:O.tpl});
@@ -27,12 +27,15 @@ function onIndex(){renderEdt();if(!$('#stor').hidden)renderStor();prefetchAll()}
 function allClips(){const hb=+L.hide||0,out=[];IX.runs.forEach(run=>{const age=Date.now()-run.ts*1000;if(age>172800e3||run.ts*1000<hb)return;run.clips.forEach(t=>out.push({run,t,age,g:run.id.replace(/_c\d+$/,'')}))});
  const gt={};out.forEach(x=>{gt[x.g]=Math.max(gt[x.g]||0,x.run.ts)});return out.sort((a,b)=>gt[b.g]-gt[a.g]||(b.t.score||0)-(a.t.score||0))}
 const THB={};
-function renderStor(){const el=$('#list'),cl=allClips();if(!cl.length){el.innerHTML='<div class="m">Niciun clip încă. Pune un link în Generare.</div>';return}
- el.innerHTML='';cl.forEach(({run,t,age})=>{const left=Math.max(1,Math.round(48-age/36e5)),d=document.createElement('div');d.className='vc';
+function renderStor(){const el=$('#list'),cl=allClips();
+ if(!cl.length){renderStor.sig='';el.innerHTML=LOADING?'<div class="vc sk"></div><div class="vc sk"></div>':'<div class="empty"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M10 9l5 3-5 3z"/></svg><b>Niciun clip încă</b><small>Pune un link în Generare și clipurile apar aici.</small><button class="p" onclick="tab(\'gen\')">Generează clipuri</button></div>';return}
+ const sig=cl.map(x=>x.run.id+x.t.pid+x.t.sha+Math.round(x.age/36e5)).join();if(sig===renderStor.sig&&el.children.length)return;renderStor.sig=sig;const top=scrollY;el.innerHTML='';
+ cl.forEach(({run,t,age})=>{const left=Math.max(1,Math.round(48-age/36e5)),d=document.createElement('div');d.className='vc';
   d.innerHTML=`<div class="ph"></div><div class="vb"><b>${esc(t.title||t.hook||t.file)}</b><small>${t.dur?Math.round(t.dur)+' s · ':''}se șterge în ${left} h</small>${t.desc?`<p class="vd">${esc(t.desc)}</p>`:''}<button class="edb">Editează</button></div>`;
   if(t.tsha){const k=t.tsha;if(THB[k])d.querySelector('.ph').prepend(THB[k].cloneNode());else blob(k,run.id,t.thumb,'image/jpeg').then(bl=>{const i=new Image();i.src=URL.createObjectURL(bl);THB[k]=i;d.querySelector('.ph').prepend(i.cloneNode())}).catch(()=>{})}
-  d.querySelector('.edb').onclick=e=>{e.stopPropagation();editClip(t.pid)};d.onclick=()=>openM(run,t);el.append(d)})}
-async function load(){if(!S.t)return;if(!IX.runs.length)$('#list').innerHTML='<div class="m">Se încarcă…</div>';await refreshIndex();renderStor();prefetchAll()}
+  d.querySelector('.edb').onclick=e=>{e.stopPropagation();editClip(t.pid)};d.onclick=()=>openM(run,t);el.append(d)});scrollTo(0,top)}
+let LOADING=false;
+async function load(){if(!S.t)return;LOADING=!IX.runs.length;renderStor();await refreshIndex();LOADING=false;renderStor();prefetchAll()}
 function editClip(pid){if(E)return;const w=IX.work.find(x=>x.kind=='prep'&&x.id==pid);if(!w)return toast('Sursa pentru editare nu mai există (au trecut 48 h sau ai șters tot).',5500);closeM();openEditor(w)}
 async function openM(run,t){const v=$('#mv'),sv=$('#msv'),ios=/iPhone|iPad|iPod/.test(navigator.userAgent);v.removeAttribute('src');document.body.classList.add('lock');$('#mt').textContent=t.title||t.hook||t.file;$('#mr').textContent=[t.hook,t.dur?Math.round(t.dur)+' s':''].filter(Boolean).join(' · ');
  $('#mdsc').textContent=t.desc||'';$('#mdsc').style.display=t.desc?'block':'none';$('#mcp').style.display=t.desc?'block':'none';$('#mme').onclick=()=>editClip(t.pid);$('#md').classList.add('s');
@@ -85,6 +88,7 @@ async function qr(){if(!S.t)return toast('Salvează întâi conexiunea');const b
 /* ---------- pornire ---------- */
 if(location.hash.startsWith('#c=')){try{S=JSON.parse(atob(location.hash.slice(3).replace(/-/g,'+').replace(/_/g,'/')));L.k=JSON.stringify(S);history.replaceState(null,'',location.pathname);setTimeout(()=>toast('Conectat ✓ Cheile se încarcă automat'),400)}catch{}}
 $('#u').value=L.u||'';$('#u').addEventListener('input',e=>{L.u=e.target.value});renderTpl();
-check().then(async()=>{if(!S.t)return;await refreshIndex();onIndex();if(L.ed){const w=IX.work.find(x=>x.id==L.ed);if(w&&!E)openEditor(w);else delete L.ed}});
-if(!S.t)tab('set');else tab(MAIN.includes(L.tab)?L.tab:'gen');renderJobs();pollJobs();
+if(!S.t)tab('set');else tab(MAIN.includes(L.tab)?L.tab:'gen');renderJobs();
+if(S.t){onIndex();if(L.ed){const w=IX.work.find(x=>x.id==L.ed);if(w&&!E)openEditor(w)}}   // din cache: aplicatia si editorul apar imediat
+Promise.all([check().catch(()=>{}),refreshIndex()]).then(()=>{if(!S.t)return;onIndex();if(L.ed&&!E){const w=IX.work.find(x=>x.id==L.ed);if(w)openEditor(w);else delete L.ed}pollJobs()});
 if('serviceWorker'in navigator){const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!E&&!sessionStorage.rl){sessionStorage.rl=1;location.reload()}});navigator.serviceWorker.register('sw.js').catch(()=>{})}
