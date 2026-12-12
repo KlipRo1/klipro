@@ -23,6 +23,7 @@ GH_IN = 7000                  # tokeni input per cerere GitHub Models (limita 80
 CH_PER_TOK = 2.8              # estimare prudenta pentru romana
 GH_RUN_CAP = 40               # maxim cereri GitHub Models intr-o rulare
 GH_LIMIT = {'low': 150, 'high': 50}
+BUDGET = 300                  # secunde maxim pentru un apel AI cu toate reincercarile (altfel trecem la urmatorul AI)
 CALLS = Counter(); DEAD = set(); LOCK = threading.Lock()
 def stats(): return dict(CALLS)
 
@@ -49,11 +50,13 @@ def gem_models():
 _GM = []
 def call_gemini(p):
     if not _GM: _GM.extend(gem_models())
-    last = None
+    last = None; end = time.time() + BUDGET
     for m in _GM[:5]:
         for _ in range(2):
-            r = requests.post(f'https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent', headers={'x-goog-api-key': C['gemini']},
-                              json={'contents': [{'parts': [{'text': p}]}], 'generationConfig': {'responseMimeType': 'application/json', 'temperature': 0.4}}, timeout=300)
+            if time.time() > end: raise last or RuntimeError('gemini: timp depasit')
+            try: r = requests.post(f'https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent', headers={'x-goog-api-key': C['gemini']},
+                              json={'contents': [{'parts': [{'text': p}]}], 'generationConfig': {'responseMimeType': 'application/json', 'temperature': 0.4}}, timeout=150)
+            except requests.RequestException as e: last = RuntimeError(f'gemini {m} retea: {type(e).__name__}'); time.sleep(3); continue
             CALLS['gemini'] += 1
             if r.status_code == 200:
                 try: return r.json()['candidates'][0]['content']['parts'][0]['text']
@@ -77,12 +80,15 @@ def call_nim(p):
         r = requests.get('https://integrate.api.nvidia.com/v1/models', headers=h, timeout=30)
         if r.status_code in (401, 403): raise Limit(f'nim cheie {r.status_code}')
         _NIM.extend(nim_pick([m['id'] for m in r.json().get('data', [])]))
+        if not _NIM: raise Limit('nim: niciun model Qwen/DeepSeek/Llama in cont')
         print('NIM modele:', _NIM[:3], flush=True)
-    last = None
-    for m in _NIM[:4]:
+    last = None; end = time.time() + BUDGET
+    for m in _NIM[:2]:
         for extra in ({'chat_template_kwargs': {'enable_thinking': False}}, {}):
             for att in range(2):
-                r = requests.post('https://integrate.api.nvidia.com/v1/chat/completions', headers=h, json={'model': m, 'messages': [{'role': 'user', 'content': p}], 'temperature': 0.4, 'max_tokens': 8192, **extra}, timeout=200)
+                if time.time() > end: raise last or RuntimeError('nim: timp depasit')
+                try: r = requests.post('https://integrate.api.nvidia.com/v1/chat/completions', headers=h, json={'model': m, 'messages': [{'role': 'user', 'content': p}], 'temperature': 0.4, 'max_tokens': 8192, **extra}, timeout=150)
+                except requests.RequestException as e: last = RuntimeError(f'nim {m} retea: {type(e).__name__}'); time.sleep(3); continue
                 CALLS['nvidia'] += 1
                 if r.status_code == 200:
                     try: return r.json()['choices'][0]['message']['content']
@@ -126,8 +132,9 @@ def call_github(p):
         wait = _GH_T[0] + (4.4 if tier == 'low' else 6.5) - time.time()
         if wait > 0: time.sleep(wait)
         _GH_T[0] = time.time()
-        r = requests.post(GH_URL, headers={'Authorization': 'Bearer ' + GH_TOK, 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json'},
-                          json={'model': mid, 'messages': [{'role': 'user', 'content': p}], 'temperature': 0.4, 'max_tokens': 3500}, timeout=120)
+        try: r = requests.post(GH_URL, headers={'Authorization': 'Bearer ' + GH_TOK, 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json'},
+                               json={'model': mid, 'messages': [{'role': 'user', 'content': p}], 'temperature': 0.4, 'max_tokens': 3500}, timeout=120)
+        except requests.RequestException as e: last = RuntimeError(f'github {mid} retea: {type(e).__name__}'); continue
         CALLS['github'] += 1; Q[tier] += 1
         if r.status_code == 200:
             try: return r.json()['choices'][0]['message']['content']
@@ -156,8 +163,12 @@ def ask(prompt, order):
 def whisper(path, base=0.0):
     last = None
     for i in range(4):
-        r = requests.post('https://api.groq.com/openai/v1/audio/transcriptions', headers={'Authorization': 'Bearer ' + C['groq']}, files={'file': open(path, 'rb')},
-                          data=[('model', 'whisper-large-v3'), ('language', 'ro'), ('prompt', 'Ăă, deci, păi... ăăă, adică, mmm, na, eee, hai să vedem, ăă, nu știu.'), ('response_format', 'verbose_json'), ('timestamp_granularities[]', 'word'), ('timestamp_granularities[]', 'segment')], timeout=300)
+        try:
+            with open(path, 'rb') as fh:
+                r = requests.post('https://api.groq.com/openai/v1/audio/transcriptions', headers={'Authorization': 'Bearer ' + C['groq']}, files={'file': fh},
+                                  data=[('model', 'whisper-large-v3'), ('language', 'ro'), ('prompt', 'Ăă, deci, păi... ăăă, adică, mmm, na, eee, hai să vedem, ăă, nu știu.'), ('response_format', 'verbose_json'), ('timestamp_granularities[]', 'word'), ('timestamp_granularities[]', 'segment')], timeout=300)
+        except requests.RequestException as e:
+            last = RuntimeError(f'groq retea: {type(e).__name__}'); time.sleep(4 * (i + 1)); continue
         CALLS['groq'] += 1
         if r.status_code == 200:
             j = r.json()
@@ -173,13 +184,23 @@ def whisper(path, base=0.0):
 # ---------------- 2. alegerea clipurilor (AI principal) ----------------
 def prompt_select(n, tr, lo, hi, rules):
     return f"""Ești editor expert de shorts (TikTok, Reels, YouTube Shorts) pentru conținut românesc. Mai jos e transcriptul, cu intervalele [început-sfârșit] în secunde.
-Alege cele mai bune {n} clipuri. Fiecare: între {lo} și {hi} secunde.
-START = începutul exact al replicii unde începe HOOK-ul real (nu înainte), exact ca în transcript. FINAL = sfârșitul exact al replicii care încheie ideea (payoff, concluzie, punchline), exact ca în transcript. Folosește numerele din transcript, fără să le rotunjești.
-Un clip bun are un MINI-ARC complet: HOOK în primele 3 secunde (afirmație tăioasă, întrebare, conflict, cifră sau poveste începută in medias res), dezvoltare cu miză, FINAL clar.
-Criterii: începe direct cu ideea (nu cu „salut", „deci", „ok", „și", confirmări scurte sau context lipsă); are sens complet singur; valoare reală (răspuns la o întrebare, opinie tăioasă, poveste, cifră concretă, moment amuzant sau emoționant); energie.
-EVITĂ: introduceri, reclame, „abonați-vă", mulțumiri și încheieri, digresiuni, pauze lungi, clipuri care repetă același subiect. Clipurile să nu se suprapună.
-Reguli de campanie (clipul NU are voie să le încalce): {rules or 'nu există'}
-Răspunde DOAR cu JSON: [{{"start":sec,"end":sec,"score":1-10,"title":"4-8 cuvinte, ce se întâmplă în clip","hooks":["3 variante de text pentru ecran, max 8 cuvinte, română CU diacritice, fără emoji: una întrebare, una șoc/contra-intuitivă, una citat exact din clip"],"why":"scurt, de ce merge","keys":[max 8 cuvinte cheie din clip, exact cum apar în transcript]}}]
+Alege cele mai bune momente, maximum {n}. CALITATEA bate numărul: dacă nu sunt {n} momente bune, întoarce mai puține. Fiecare clip durează între {lo} și {hi} secunde.
+
+REGULI DE TĂIERE (cele mai importante):
+1. START = începutul exact al replicii în care se rostește HOOK-ul real, exact ca în transcript. Primul cuvânt din clip trebuie să fie primul cuvânt al hook-ului. Nu începe înainte de el, nu începe cu context.
+2. FINAL = sfârșitul exact al replicii care încheie ideea (payoff, concluzie, punchline). Clipul se oprește imediat după, nu mai târziu. Nu tăia o propoziție la jumătate.
+3. Folosește numerele din transcript exact cum apar, fără rotunjiri.
+4. HOOK în primele 3 secunde: afirmație tăioasă, întrebare, conflict, cifră concretă sau poveste începută direct în miezul ei. Dacă primele 3 secunde sunt slabe, mută START mai târziu.
+5. MINI-ARC complet: hook, dezvoltare cu miză, final clar. Clipul trebuie să aibă sens singur, fără să știi restul videoclipului.
+
+NU ALEGE: începuturi slabe (salut, „deci", „ok", „și", confirmări scurte, întrebări la care răspunsul lipsește), introduceri, reclame, „abonați-vă", mulțumiri, încheieri, digresiuni, pauze lungi, momente fără sens de sine stătătoare.
+VARIETATE: fiecare clip alt subiect sau alt unghi. Fără clipuri care repetă aceeași idee. Fără suprapuneri.
+Valoare reală: răspuns la o întrebare, opinie tăioasă, poveste, cifră concretă, moment amuzant sau emoționant, energie în voce.
+Reguli de campanie (clipul NU are voie să le încalce, nici în hook): {rules or 'nu există'}
+
+Scor (1-10): 9-10 = ar merge singur viral; 7-8 = bun; sub 6 nu-l include.
+Răspunde DOAR cu JSON, fără text în plus, lista ordonată de la cel mai bun la cel mai slab:
+[{{"start":sec,"end":sec,"score":1-10,"title":"4-8 cuvinte, ce se întâmplă în clip, fără emoji","hooks":["3 variante de text pentru ecran, max 8 cuvinte, română CU diacritice, fără emoji, fără ghilimele: 1) întrebare, 2) afirmație șoc / contra-intuitivă, 3) citat exact din clip"],"why":"o propoziție, de ce merge","keys":[max 8 cuvinte cheie din clip, exact cum apar în transcript, fără diacritice schimbate]}}]
 Transcript:
 {tr}"""
 def chunk_text(lines, budget_chars):
@@ -213,9 +234,9 @@ def verify(clips, rules):
     body = '\n'.join(f'#{i}: {c["title"]}\n{c["text"][:700]}' for i, c in enumerate(clips))
     p = f"""Ești editor pentru postări scurte (TikTok/Reels/Shorts) în română.
 Pentru fiecare clip de mai jos:
-1. "ok": false DOAR dacă încalcă clar regulile campaniei; altfel true. Reguli: {rules or 'nu există'}
+1. "ok": false DOAR dacă încalcă CLAR regulile campaniei (în text sau în subiect); la îndoială, true. Reguli: {rules or 'nu există'}
 2. "why": o propoziție scurtă dacă ok=false, altfel "".
-3. "desc": descrierea postării (1-2 propoziții în română, fără emoji) + 3-5 hashtag-uri relevante la final.
+3. "desc": descrierea postării. 1-2 propoziții scurte (maxim 180 de caractere), în română cu diacritice, naturală, fără emoji, fără clișee („nu o să-ți vină să crezi”), fără să dai spoilere la payoff. La final 3-5 hashtag-uri relevante, litere mici, fără diacritice.
 Răspunde DOAR cu JSON: [{{"i":0,"ok":true,"why":"","desc":"..."}}]
 Clipuri:
 {body}"""

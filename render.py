@@ -31,14 +31,14 @@ def chain(i, sb, lab, w, h, cw, X, S):
         return tr + f"scale={OW}:-2:flags=lanczos,pad={OW}:{OH}:0:(oh-ih)/2:color=black,setsar=1[{lab}];"
     return tr + f"crop={cw}:{h}:'{X}':0,scale={OW}:{OH}:flags=lanczos,setsar=1[{lab}];"
 
-def fgraph(i, a, b, subs, w, h, cw, Xf, S):
+def fgraph(i, a, b, subs, w, h, cw, Xf, S, lvl=0):
     p = f"movie=seg{i}.mp4:seek_point={max(0, a - 0.5):.3f}:streams=da[ma];[ma]atrim=start={a:.4f}:end={b:.4f},asetpts=PTS-STARTPTS,afade=t=in:d=0.01,afade=t=out:st={b - a - 0.01:.4f}:d=0.01[a0];"
     m = len(subs)
     for j, sb in enumerate(subs):
         p += chain(i, sb, 'v0' if m == 1 else f'u{j}', w, h, cw, Xf(sb) if sb['mode'][0] in ('one', 'two') else None, S)
     if m > 1: p += ''.join(f'[u{j}]' for j in range(m)) + f'concat=n={m}:v=1:a=0[v0];'
-    p += '[v0][a0]concat=n=1:v=1:a=1[vc][ac0];[ac0]loudnorm=I=-14:TP=-1.5:LRA=9,aresample=48000[ac];'
-    return p + '[vc]' + ('eq=contrast=1.05:saturation=1.1,' if S.get('fx', True) else '') + 'unsharp=5:5:0.5'
+    p += '[v0][a0]concat=n=1:v=1:a=1[vc][ac0];[ac0]' + ('loudnorm=I=-14:TP=-1.5:LRA=9,' if lvl == 0 else '') + 'aresample=48000[ac];'
+    return p + '[vc]' + (('eq=contrast=1.05:saturation=1.1,' if S.get('fx', True) else '') + 'unsharp=5:5:0.5' if lvl == 0 else 'null')
 
 def qc(f, D):
     """control calitate pe clipul randat: dimensiune, audio, durata, liniste, cadre negre. -> (probleme_grave, avertismente)"""
@@ -100,28 +100,44 @@ def build_clip(n, spec, src, pr, threads, quality='inalt', brolls=None, out=OUT)
     splits = [(sb['a'] - a, sb['b'] - a) for sb in subs if sb['mode'][0] == 'two']
     hook = (spec.get('hook') or '').strip(); S['hook'] = bool(hook) and S.get('hook', True)
     open(f'c{n}.ass', 'w').write(ass({'hook': hook, 'keys': spec.get('keys', [])}, CW, D, splits, S))
-    fg = fgraph(n, a, b, subs, w, h, cw, Xf, S)
     ins = []; extra = ''; nb = 0; last = 'vb0'
     for k, bi in enumerate(spec.get('broll', [])):
         ra = max(0.0, float(bi['a']) - a); rb = min(D, float(bi['b']) - a); fn = (brolls or {}).get(k)
         if rb - ra < 0.5 or not fn: continue
         nb += 1; ins += ['-i', fn]
         extra += f"[{nb}:v]fps=30,trim=duration={rb - ra:.3f},setpts=PTS-STARTPTS+{ra:.3f}/TB,scale={OW}:{OH}:force_original_aspect_ratio=increase,crop={OW}:{OH},setsar=1[bk{nb}];[{last}][bk{nb}]overlay=enable='between(t,{ra:.3f},{rb:.3f})':eof_action=pass[vb{nb}];"; last = f'vb{nb}'
-    fg += '[vb0];' + extra + f'[{last}]ass=c{n}.ass:fontsdir=fonts[vo]'
-    open(f'fg{n}.txt', 'w').write(fg)
-    cmd = ['ffmpeg', '-y', '-v', 'error', '-f', 'lavfi', '-i', 'anullsrc=d=0.1', *ins, '-filter_complex_script', f'fg{n}.txt', '-map', '[vo]', '-map', '[ac]', '-c:v', 'libx264', *QUAL.get(quality, QUAL['inalt']),
-           '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-threads', str(threads), '-movflags', '+faststart', '-c:a', 'aac', '-b:a', '160k', f'{out}/clip{n + 1}.mp4']
-    return {'n': n, 'D': D, 'h': h, 'cmd': cmd, 'hook': hook, 'out': out}
+    def mk(lvl):
+        """lvl 0 = complet | 1 = filtre simple (fara eq/unsharp/loudnorm, 2 fire) | 2 = ca 1, dar fara scene multiple/B-roll/subtitrari arse (ultima sansa)"""
+        sbs = subs if lvl < 2 else [{'a': a, 'b': b, 'mode': subs[0]['mode'] if subs[0]['mode'][0] != 'two' else ('wide', None)}]
+        fg = fgraph(n, a, b, sbs, w, h, cw, Xf, S, min(lvl, 1))
+        lv = last if lvl < 2 else 'vb0'
+        fg += '[vb0];' + (extra if lvl < 2 else '') + '[' + lv + ']' + (f'ass=c{n}.ass:fontsdir=fonts' if lvl < 2 else 'null') + '[vo]'
+        open(f'fg{n}.txt', 'w').write(fg)
+        q = QUAL.get(quality, QUAL['inalt']) if lvl == 0 else QUAL['rapid']
+        return ['ffmpeg', '-y', '-v', 'error', '-f', 'lavfi', '-i', 'anullsrc=d=0.1', *(ins if lvl < 2 else []), '-filter_complex_script', f'fg{n}.txt', '-map', '[vo]', '-map', '[ac]', '-c:v', 'libx264', *q,
+                '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-threads', str(threads if lvl == 0 else 2), '-movflags', '+faststart', '-c:a', 'aac', '-b:a', '160k', f'{out}/clip{n + 1}.mp4']
+    return {'n': n, 'D': D, 'h': h, 'cmd': mk(0), 'mk': mk, 'hook': hook, 'out': out}
+
+def _run(cmd, timeout=1200):
+    try: return sp.run(cmd, capture_output=True, text=True, timeout=timeout)
+    except sp.TimeoutExpired: return sp.CompletedProcess(cmd, 124, '', 'timeout ffmpeg')
 
 def encode_clip(bt):
-    """ruleaza ffmpeg + miniatura + QC. -> (ok, motiv_esec, avertismente, secunde)"""
-    t = time.time(); n = bt['n']; o = bt['out']; f = f'{o}/clip{n + 1}.mp4'
-    r = sp.run(bt['cmd'], capture_output=True, text=True)
-    if r.returncode != 0: return False, 'ffmpeg: ' + (r.stderr or '')[-240:], [], round(time.time() - t)
-    sp.run(['ffmpeg', '-y', '-v', 'error', '-ss', '1.0', '-i', f, '-frames:v', '1', '-vf', 'scale=360:-2', '-q:v', '4', f'{o}/thumb{n + 1}.jpg'])
-    bad, warn = qc(f, bt['D'])
-    if bad:
+    """ruleaza ffmpeg + miniatura + QC. Daca pica (ffmpeg sau control calitate) reincearca cu setari mai simple (max 3 incercari).
+    -> (ok, motiv_esec, avertismente, secunde)"""
+    t = time.time(); n = bt['n']; o = bt['out']; f = f'{o}/clip{n + 1}.mp4'; why = ''; warn = []
+    for lvl in range(3):
+        cmd = bt['cmd'] if lvl == 0 else bt['mk'](lvl)
+        r = _run(cmd)
+        if r.returncode != 0: why = 'ffmpeg: ' + (r.stderr or '')[-240:]
+        else:
+            bad, warn = qc(f, bt['D']); why = '; '.join(bad)
+            if not bad:
+                _run(['ffmpeg', '-y', '-v', 'error', '-ss', '1.0', '-i', f, '-frames:v', '1', '-vf', 'scale=360:-2', '-q:v', '4', f'{o}/thumb{n + 1}.jpg'], 60)
+                if lvl: warn = warn + [f'randat cu setari simple (încercarea {lvl + 1})']
+                return True, '', warn, round(time.time() - t)
+        print(f'clip {n + 1}: încercarea {lvl + 1} a picat ({why[:90]}), {"reîncerc cu setări mai simple" if lvl < 2 else "renunț"}', flush=True)
         for z in (f, f'{o}/thumb{n + 1}.jpg'):
             try: os.remove(z)
             except OSError: pass
-    return not bad, '; '.join(bad), warn, round(time.time() - t)
+    return False, why, [], round(time.time() - t)

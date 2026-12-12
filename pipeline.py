@@ -16,6 +16,7 @@ def publish(*dirs):
             r = sp.run(['python3', 'store.py', 'pubmany', *dirs], capture_output=True, text=True)
             print((r.stdout + r.stderr)[-240:].strip(), flush=True)
             if r.returncode == 0: NPUB[0] += 1; return
+            if r.returncode == 3: raise Fatal('full', 'stocarea GitHub e plină sau fișierul e prea mare')
             time.sleep(5 * (t + 1))
     raise Fatal('store', 'nu am putut scrie în stocare')
 def unit(d, dest, kind): os.makedirs(d, exist_ok=True); open(d + '/dest.txt', 'w').write(dest); open(d + '/kind.txt', 'w').write(kind)
@@ -101,10 +102,13 @@ def spec_of(prep):
 def generate():
     N = max(1, int(J.get('n', 5))); LO = int(J.get('min', 30)); HI = int(J.get('max', 60)); rules = (J.get('rules') or '').strip(); quality = J.get('quality', 'inalt')
     get_fonts(); ai.quota_load()
-    prog(3, 'Descarc audiul din YouTube'); T = time.time(); audio = dl_audio(); mark('descarcare_audio', T); vtitle = ''
-    try:
-        q = yt(['--skip-download', '--print', '%(title)s']); vtitle = q.stdout.strip().split('\n')[0][:140] if q.returncode == 0 else ''
-    except Exception: pass
+    prog(3, 'Descarc audiul din YouTube'); T = time.time()
+    def get_title():
+        try: q = yt(['--skip-download', '--print', '%(title)s'], timeout=90); return q.stdout.strip().split('\n')[0][:140] if q.returncode == 0 else ''
+        except Exception: return ''
+    with ThreadPoolExecutor(1) as ex_t:
+        ft = ex_t.submit(get_title); audio = dl_audio(); vtitle = ft.result()   # titlul se ia in paralel cu audio
+    mark('descarcare_audio', T)
     prog(12, 'Transcriu în română'); T = time.time(); W, SG = moments.transcribe(audio); mark('transcriere', T)
     if not W: raise Fatal('groq', 'transcript gol')
     prog(38, 'AI alege cele mai bune momente'); T = time.time(); cands, who = moments.choose(W, SG, N, LO, HI, rules)
@@ -154,11 +158,13 @@ def generate():
             futs.append(ex_enc.submit(finish, i, bt, pdir, cdir, prep, c))
         except Exception as e:
             print(f'clip {i + 1} nu s-a pregătit:', repr(e)[:200], flush=True); failed.append({'title': c['title'], 'why': str(e)[:200]})
-            if isinstance(e, Fatal) and e.code == 'cookies' and not prepared[0]: raise
+            if isinstance(e, Fatal) and e.code in ('cookies', 'download', 'unavail', 'live', 'full') and not prepared[0] and not failed[:-1]: raise   # primul clip pica din cauza YouTube/stocare: oprim si anuntam clar (workflow-ul reia singur la cookies/download)
             shutil.rmtree(pdir, ignore_errors=True); shutil.rmtree(cdir, ignore_errors=True)
     for f in futs: f.result()
     ex_enc.shutdown(); ex_dl.shutdown(wait=False); mark('clipuri', T5)
-    if not ready[0]: raise Fatal('render', '; '.join(x['why'] for x in failed)[:240] or 'nu s-a putut randa niciun clip')
+    if not ready[0]:
+        if any('stocarea' in x['why'] for x in failed): raise Fatal('full', failed[0]['why'])
+        raise Fatal('render', '; '.join(x['why'] for x in failed)[:240] or 'nu s-a putut randa niciun clip')
     return {'n': ready[0], 'failed': failed, 'video': vtitle, 'workers': WK, 'cpu': ncpu}
 
 # ======================= RENDER (clipul din editor) =======================

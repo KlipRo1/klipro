@@ -18,7 +18,8 @@ def transcribe(audio):
     """-> (W cuvinte [(txt, start, end)], SG segmente [(start, end, txt)]). Groq in paralel pe bucati de 20 min; fara cheie/limita -> subtitrari YouTube."""
     err = None
     if C.get('groq'):
-        sp.run(['ffmpeg', '-y', '-v', 'error', '-i', audio, '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'libmp3lame', '-b:a', '24k', '-f', 'segment', '-segment_time', '1200', 'c%03d.mp3'], check=True)
+        try: sp.run(['ffmpeg', '-y', '-v', 'error', '-i', audio, '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'libmp3lame', '-b:a', '24k', '-f', 'segment', '-segment_time', '1200', 'c%03d.mp3'], check=True, timeout=900)
+        except (sp.CalledProcessError, sp.TimeoutExpired) as e_: raise Fatal('download', 'audio ilizibil: ' + str(e_)[:120])
         ch = sorted(glob.glob('c*.mp3')); done = [0]
         def one(a):
             i, f = a; r = ai.whisper(f, i * 1200.0); done[0] += 1; prog(12 + int(23 * done[0] / len(ch)), f'Transcriu partea {done[0]}/{len(ch)}'); return r
@@ -104,6 +105,12 @@ def snap_words(c, Wc, SG, hi):
     if first and last and last[0][2] > first[1]: s, e = max(0.0, first[1] - 0.15), last[0][2] + 0.25
     c['start'], c['end'] = s, min(e, s + hi)
 
+def _bag(c, Wc):
+    return {nrm(w[0]) for w in Wc if c['start'] <= w[1] <= c['end'] and len(nrm(w[0])) > 3}
+def similar(c, d, Wc):
+    """doua clipuri care spun aproape aceleasi cuvinte (aceeasi idee repetata) -> al doilea cade"""
+    a, b = _bag(c, Wc), _bag(d, Wc)
+    return len(a) >= 12 and len(b) >= 12 and len(a & b) / max(1, min(len(a), len(b))) > 0.6
 def choose(W, SG, n, lo, hi, rules):
     """cere AI-ului principal momentele, apoi: valideaza, taie exact pe cuvinte, scoate dublurile. -> max n clipuri (dict), cele mai bune primele"""
     total = W[-1][2]; Wc = [w for w in W if not is_fill(w[0])]
@@ -125,12 +132,15 @@ def choose(W, SG, n, lo, hi, rules):
             try: refine_bounds(SG, c, lo)
             except Exception as e_: print('limite:', e_, flush=True)
         if any(min(c['end'], d['end']) - max(c['start'], d['start']) > 0.3 * min(c['end'] - c['start'], d['end'] - d['start']) for d in out): continue
+        if any(similar(c, d, Wc) for d in out): print('scos (repetitiv):', str(c.get('title'))[:50], flush=True); continue
         hooks = [noemo(h) for h in (c.get('hooks') or ([c['hook']] if c.get('hook') else [])) if isinstance(h, str) and noemo(h)][:3]
         c['title'] = noemo(c.get('title')) or (hooks[0] if hooks else 'Clip'); c['hooks'] = hooks or [c['title'][:60]]
         c['keys'] = [x for x in (c.get('keys') or []) if isinstance(x, str)][:10]; c['why'] = str(c.get('why') or c.get('reason') or '')[:200]
         c['score'] = round(float(c.get('score') or 0), 1)
         c['text'] = ' '.join(w[0] for w in Wc if c['start'] <= w[1] <= c['end'])
         out.append(c)
+    good = [c for c in out if c['score'] >= 5.5]   # scor sub 5.5 = slab; il pastram doar daca altfel nu ar mai ramane clipuri
+    if who != 'local' and len(good) >= min(n, 2): out = good
     return out[:n + 3], who
 
 def finalize(cands, n, rules):

@@ -42,12 +42,24 @@ def put_unit(ix, out, now):
         except Exception: pass
         ix['work'] = [w for w in ix['work'] if w['id'] != dest]; ix['work'].insert(0, {'id': dest, 'kind': kind, 'ts': now, 'files': files, 'title': title, **extra})
 
-def attempt():
-    shutil.rmtree('cl', ignore_errors=True); base = None
+def sync():
+    """copia locala a branch-ului `clips`. Prima data clona; la publicarile urmatoare din aceeasi rulare doar `fetch` (descarca numai ce e nou,
+    nu mai aduce din nou toate clipurile la fiecare publicare). -> sha-ul de baza (None daca branch-ul nu exista inca)"""
+    if os.path.isdir('cl/.git'):
+        if git('fetch', '-q', '--depth', '1', 'origin', 'clips', check=False).returncode == 0:
+            if git('checkout', '-q', '-f', '-B', 'work', 'FETCH_HEAD', check=False).returncode == 0:
+                git('branch', '-D', 'sq', check=False)   # dupa checkout (nu poti sterge branch-ul curent)
+                git('clean', '-fdq', check=False); return git('rev-parse', 'HEAD').stdout.strip()
+    shutil.rmtree('cl', ignore_errors=True)
     if sp.run(['git', 'clone', '--depth', '1', '-b', 'clips', URL, 'cl'], capture_output=True).returncode == 0: base = git('rev-parse', 'HEAD').stdout.strip()
     else:
-        os.makedirs('cl'); sp.run(['git', 'init', '-q', 'cl'], check=True); git('checkout', '-q', '-b', 'clips'); git('remote', 'add', 'origin', URL)
+        base = None; os.makedirs('cl'); sp.run(['git', 'init', '-q', 'cl'], check=True); git('checkout', '-q', '-b', 'clips'); git('remote', 'add', 'origin', URL)
     git('config', 'user.name', 'klipro'); git('config', 'user.email', 'klipro@users.noreply.github.com'); git('config', 'http.postBuffer', '524288000')
+    return base
+
+FULL = ('exceeds', 'too large', 'quota', 'no space', 'gh001', 'gh002', 'pack exceeds', 'disk full')
+def attempt():
+    base = sync()
     ix = json.load(open('cl/index.json')) if os.path.exists('cl/index.json') else {}
     ix.setdefault('runs', []); ix.setdefault('work', []); changed = False; now = time.time()
     if MODE == 'pubmany':
@@ -65,9 +77,13 @@ def attempt():
     json.dump(ix, open('cl/index.json', 'w'), ensure_ascii=False)
     git('checkout', '-q', '--orphan', 'sq'); git('add', '-A'); git('commit', '-q', '-m', 'clips', '--allow-empty')
     r = git('push', '-q', f'--force-with-lease=clips:{base or ""}', 'origin', 'sq:clips', check=False)
-    if r.returncode != 0: print('push refuzat (altcineva a scris intre timp):', r.stderr[-160:]); return False
+    if r.returncode != 0:
+        if any(x in r.stderr.lower() for x in FULL): print('STORAGE_FULL', r.stderr[-200:]); sys.exit(3)
+        print('push refuzat (altcineva a scris intre timp):', r.stderr[-160:]); return False
     print('ok', MODE, len(keep_r), 'randari,', len(keep_w), 'surse'); return True
 for i in range(10):
-    if attempt(): break
+    try:
+        if attempt(): break
+    except sp.CalledProcessError as e: print('git a esuat:', (e.stderr or str(e))[-200:]); shutil.rmtree('cl', ignore_errors=True)   # copia locala stricata: o refacem
     time.sleep(random.uniform(3, 9))
 else: sys.exit(1)

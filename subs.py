@@ -7,8 +7,11 @@ def get_fonts():
     for p in ('anton/Anton-Regular.ttf', 'bebasneue/BebasNeue-Regular.ttf', 'bangers/Bangers-Regular.ttf', 'archivoblack/ArchivoBlack-Regular.ttf', 'poppins/Poppins-Bold.ttf'):
         f = 'fonts/' + p.split('/')[1]
         if os.path.exists(f) and os.path.getsize(f) > 1000: continue
-        try: open(f, 'wb').write(requests.get('https://raw.githubusercontent.com/google/fonts/main/ofl/' + p, timeout=20).content)
-        except Exception as e: print('font esuat', p, e, flush=True)
+        try:
+            r = requests.get('https://raw.githubusercontent.com/google/fonts/main/ofl/' + p, timeout=20)
+            if r.status_code == 200 and len(r.content) > 5000 and r.content[:4] in (b'\x00\x01\x00\x00', b'OTTO', b'true'): open(f, 'wb').write(r.content)   # doar fisiere TTF reale
+            else: print('font indisponibil', p, r.status_code, flush=True)
+        except Exception as e: print('font esuat', p, repr(e)[:80], flush=True)
 # sz = marime de baza, mw = cuvinte pe rand (implicit), up = MAJUSCULE implicit
 CAPS = {
     'karaoke': dict(sz=62, mw=3, up=1), 'evid': dict(sz=62, mw=3, up=1), 'word': dict(sz=120, mw=1, up=1),
