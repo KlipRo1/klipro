@@ -1,6 +1,6 @@
 // KLIPRO - API GitHub: cereri cu cache, scriere in stocare, joburi (pornire, progres, rezultat, anulare), descarcare blob-uri.
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],L=localStorage;
-let S=JSON.parse(L.k||'{}'),CFG={},HAS={},PRE={},ED=new Set(),O={n:'5',len:'30-60',q:'inalt',subs:'1',hook:'1',tpl:'0',blur:'1',kw:'1',fx:'1'},JOBS=JSON.parse(L.jobs||'[]').filter(j=>Date.now()-j.t0<6*36e5),IX=(()=>{try{const x=JSON.parse(L.ix||'null');return x&&x.runs?{runs:x.runs,work:x.work||[]}:{runs:[],work:[]}}catch{return{runs:[],work:[]}}})(),E=null;
+let S=JSON.parse(L.k||'{}'),CFG={},HAS={},PRE={},ED=new Set(),O={n:'5',len:'30-60',q:'inalt',subs:'1',hook:'1',tpl:'0',blur:'1',kw:'1',fx:'1',lay:'auto',swap:'0',ist:'toon'},JOBS=JSON.parse(L.jobs||'[]').filter(j=>Date.now()-j.t0<6*36e5),IX=(()=>{try{const x=JSON.parse(L.ix||'null');return x&&x.runs?{runs:x.runs,work:x.work||[]}:{runs:[],work:[]}}catch{return{runs:[],work:[]}}})(),E=null;
 const ET={},SH={};
 const NET={rl:0,off:0};
 function netState(off){if(NET.off==off)return;NET.off=off;const n=$('#net');if(n)n.hidden=!off}
@@ -22,7 +22,7 @@ function putf(p,t){return queue(async()=>{const u=`${R()}/contents/${p}`;let las
  throw new Error(explain(last.status,p))})}
 async function get(p){const r=await api(`${R()}/contents/${p}`);return r.ok?decodeURIComponent(escape(atob((await r.json()).content.replace(/\n/g,'')))):null}
 const loadCfg=async()=>JSON.parse(await get('config.json')||'{}');
-const ER={cookies:'YouTube a blocat descărcarea. Încearcă din nou peste câteva minute sau adaugă cookies în Setări → Avansat.',download:'Descărcarea din YouTube a eșuat. Încearcă din nou peste câteva minute.',groq:'Transcrierea a eșuat: cheia Groq lipsește sau a depășit limita, iar videoclipul nu are subtitrări.',ai:'AI-ul nu a găsit momente potrivite. Încearcă alt videoclip.',rules:'Niciun moment nu respectă regulile campaniei. Încearcă alt videoclip sau reguli mai largi.',crash:'Procesarea a picat. Verifică Actions în GitHub.',store:'Nu am putut scrie în stocare (alt job scria în același timp). Încearcă din nou.',render:'Randarea a eșuat.',master:'Sursa nu mai există (au trecut 48 h). Generează din nou.',unavail:'Videoclipul nu poate fi descărcat (privat, șters, doar pentru membri sau blocat în regiune). Încearcă alt link.',live:'Videoclipul e live sau încă nu a început. Încearcă după ce se termină.',full:'Stocarea GitHub e plină sau un fișier e prea mare. Apasă „Șterge tot” în Stocare și încearcă din nou.'};
+const ER={cookies:'YouTube a blocat descărcarea. Încearcă din nou peste câteva minute sau adaugă cookies în Setări → Avansat.',download:'Descărcarea din YouTube a eșuat. Încearcă din nou peste câteva minute.',groq:'Transcrierea a eșuat: cheia Groq lipsește sau a depășit limita, iar videoclipul nu are subtitrări.',ai:'AI-ul nu a găsit momente potrivite. Încearcă alt videoclip.',rules:'Niciun moment nu respectă regulile campaniei. Încearcă alt videoclip sau reguli mai largi.',crash:'Procesarea a picat. Verifică Actions în GitHub.',illus:'Nu am putut desena ilustrațiile. Verifică cheia NVIDIA în Setări sau încearcă mai târziu (limita zilnică).',store:'Nu am putut scrie în stocare (alt job scria în același timp). Încearcă din nou.',render:'Randarea a eșuat.',master:'Sursa nu mai există (au trecut 48 h). Generează din nou.',unavail:'Videoclipul nu poate fi descărcat (privat, șters, doar pentru membri sau blocat în regiune). Încearcă alt link.',live:'Videoclipul e live sau încă nu a început. Încearcă după ce se termină.',full:'Stocarea GitHub e plină sau un fișier e prea mare. Apasă „Șterge tot” în Stocare și încearcă din nou.'};
 /* ---------- joburi (analiza / pregatire / randare) ---------- */
 const saveJobs=()=>{L.jobs=JSON.stringify(JOBS.slice(-12))};
 async function startJob(kind,job,label,extra={}){
@@ -34,7 +34,7 @@ async function startJob(kind,job,label,extra={}){
    else if(c.name!='clip')hint='clip.yml e greșit (nume găsit: '+c.name+'). Lipește din nou conținutul corect.';else hint=m||hint}}
   throw new Error(hint)}
  JOBS.push({id,kind,label,t0:Date.now(),pc:Date.now(),pct:2,text:'În coadă la GitHub…',...(kind=='generate'?{job}:{}),...extra});saveJobs();renderJobs();renderGen();return id}
-const JK={generate:'Generez clipuri',render:'Randez clipul'};
+const JK={generate:'Generez clipuri',render:'Randez clipul',illus:'Desenez ilustrații'};
 const vid=u=>{try{const x=new URL(u);return x.hostname.includes('youtu.be')?x.pathname.slice(1):x.searchParams.get('v')||x.pathname.split('/').filter(Boolean).pop()||u}catch{return u}};
 function jobHint(j){if(j.err||j.done)return'';const idle=Date.now()-(j.pc||j.t0);
  if(j.rs=='queued'&&Date.now()-j.t0>180e3)return'GitHub întârzie pornirea (coadă). Nu trebuie să faci nimic, aștept.';
@@ -64,13 +64,14 @@ async function finishJob(j,res){j.done=true;
  if(!res.ok){j.err=(ER[res.code]||'Eșuat: '+res.code)+(res.msg&&res.code!='rules'?' ('+String(res.msg).slice(-120)+')':'');return}
  j.dismissed=true;await refreshIndex();onIndex();const f=res.failed||[],tm=res.timing&&res.timing.total?' · '+fmt(res.timing.total*1000):'';
  if(j.kind=='generate')toast(`${res.n} ${res.n==1?'clip gata':'clipuri gata'} în Stocare ✓${f.length?` (${f.length} nu s-au putut randa)`:''}${tm}`,f.length?7000:5000);
+ else if(j.kind=='illus')toast(f.length?`Ilustrații gata, dar ${f[0].why}`:'Ilustrațiile sunt gata ✓ Alege stilul Ilustrații în editor',5000);
  else toast(f.length?`Nu s-a putut randa: ${(f[0].why||'').slice(0,70)}`:'Clip randat ✓ Înlocuiește varianta veche'+tm,f.length?7000:4500)}
 /* ---------- stocare: index + fisiere ---------- */
 const ixp=async()=>{const r=await api(`${R()}/contents/index.json?ref=clips`);if(r.status==404)return{runs:[],work:[]};if(!r.ok)return null;return JSON.parse(decodeURIComponent(escape(atob((await r.json()).content.replace(/\n/g,'')))))};
 const BC={};let VL=[];
 /* cache pe disc: previzualizarea (proxy), prep si miniaturile raman si dupa reincarcarea aplicatiei, deci editorul se deschide instant */
 let BCS=null;try{BCS=window.caches?caches.open('klipro-b'):null}catch{}
-const keepB=f=>/^(prep\.json|proxy\.mp4|thumb)/.test(f||'');
+const keepB=f=>/^(prep\.json|proxy\.mp4|thumb|ill)/.test(f||'');
 async function cget(sha){try{const c=await BCS,m=c&&await c.match('/b/'+sha);return m?await m.blob():null}catch{return null}}
 async function cput(sha,bl){try{const c=await BCS;c&&await c.put('/b/'+sha,new Response(bl,{headers:{'Content-Type':bl.type||'application/octet-stream'}}))}catch{}}
 async function pruneBlobs(){try{const c=await BCS;if(!c)return;const ok=new Set();IX.work.forEach(w=>Object.values(w.files||{}).forEach(x=>ok.add('/b/'+x)));IX.runs.forEach(r=>r.clips.forEach(t=>t.tsha&&ok.add('/b/'+t.tsha)));for(const k of await c.keys())if(!ok.has(new URL(k.url).pathname))await c.delete(k)}catch{}}
