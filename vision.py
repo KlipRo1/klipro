@@ -126,6 +126,35 @@ def xf2(TW, sb, w, h):
         pts = [(max(0.0, tt - sb['a']), float(y)) for (tt, _), y in zip(P_, ys)]
         out.append(xexpr(pts, f'{pts[0][1]:.1f}'))
     return out
+def people(smp, a0, w, h):
+    """persoane STABILE din clip (max 2) pentru panourile „Reactie" si „Ilustratii". O persoana = o fata care apare in aceeasi zona in >=25% din cadre
+    (fetele din continutul aratat se misca sau dispar; fata de la camera sta pe loc). -> [{cx, cy, fw, fh, sc, tr: [[t, cx]]}] relativ la (w, h), cea mai sigura prima"""
+    n = len(smp); out = []
+    pool = [(j, q) for j, hs in enumerate(smp) for q in hs]
+    if n < 3: return out
+    for _ in range(2):
+        if not pool: break
+        cells = {}
+        for j, q in pool: cells.setdefault((int(q[0] / w * 10), int(q[1] / h * 6.67)), []).append(q)
+        k = max(cells, key=lambda c: len(cells[c]))
+        cxm = float(np.median([q[0] for q in cells[k]])); cym = float(np.median([q[1] for q in cells[k]])); mem = {}
+        for j, q in pool:
+            if abs(q[0] - cxm) < 0.1 * w and abs(q[1] - cym) < 0.15 * h:
+                d = abs(q[0] - cxm) / w + abs(q[1] - cym) / h
+                if j not in mem or d < mem[j][0]: mem[j] = (d, q)
+        if len(mem) < max(2, 0.25 * n): break
+        qs = [v[1] for v in mem.values()]; js = sorted(mem)
+        xs = np.array([mem[j][1][0] / w for j in js])
+        if len(xs) >= 3: xs = np.convolve(np.pad(xs, 2, mode='edge'), np.ones(5) / 5, mode='valid')
+        tr = []; last = -9
+        for j, x in zip(js, xs):
+            t = a0 + j / 3
+            if t - last >= 0.5: tr.append([round(t, 2), round(float(x), 4)]); last = t
+        out.append({'cx': round(float(np.median([q[0] for q in qs])) / w, 4), 'cy': round(float(np.median([q[1] for q in qs])) / h, 4), 'fw': round(float(np.median([q[2] for q in qs])) / w, 4),
+                    'fh': round(float(np.median([q[3] for q in qs])) / h, 4), 'sc': round(len(mem) / n, 3), 'tr': tr})
+        used = {(j, id(mem[j][1])) for j in mem}
+        pool = [(j, q) for j, q in pool if (j, id(q)) not in used]
+    return out
 def load_models():
     global YU, PNET
     try:   # modelele se pastreaza intre rulari (actions/cache); se descarca doar daca lipsesc

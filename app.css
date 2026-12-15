@@ -161,3 +161,10 @@ button{transition:transform .12s,opacity .15s,background .2s}button:active{trans
 .empty{grid-column:1/-1;text-align:center;padding:36px 18px;display:flex;flex-direction:column;align-items:center;gap:8px}
 .empty svg{width:54px;height:54px;fill:none;stroke:var(--r);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;margin-bottom:4px}
 .empty b{font-size:18px}.empty .p{width:auto;padding:14px 26px;margin-top:10px}
+
+.lcd{flex:none;width:96px;border-radius:16px;background:#1a1a1e;border:2px solid #2a2a30;display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 4px 9px;text-align:center;position:relative;cursor:pointer;color:#9a9aa6;transition:border-color .15s,color .15s,transform .12s}
+.lcd svg{width:40px;height:71px;margin-bottom:3px}.lcd b{font-size:14px;color:var(--ink)}.lcd span{font-size:11px;color:var(--mut);line-height:1.2}
+.lcd.on{border-color:var(--r);color:var(--r2)}.lcd:active{transform:scale(.96)}
+.lcd.on:after{content:'✓';position:absolute;top:5px;right:5px;width:20px;height:20px;border-radius:50%;background:var(--r);font-size:12px;line-height:20px;color:#fff}
+.ilb{display:flex;flex-direction:column;gap:8px;background:#17171a;border:1.5px solid #2a2a30;border-radius:14px;padding:12px;margin:10px 0}.ilb button{background:var(--r);color:#fff}.ilb button:disabled{background:var(--card2);color:var(--mut)}
+#pn .lcd{width:88px}

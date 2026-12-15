@@ -1,5 +1,5 @@
 # KLIPRO v3 — document de predare (pentru un chat nou)
-**Versiune:** 2026-12-10 (klipro30). Încarcă acest fișier + zip-ul și spune: „Citește KLIPRO_HANDOFF.md și continuă proiectul de aici.”
+**Versiune:** 2026-12-15 (klipro32). Încarcă acest fișier + zip-ul și spune: „Citește KLIPRO_HANDOFF.md și continuă proiectul de aici.”
 
 ## 1. Utilizatorul
 Român, scrie informal, iPhone 12 + laptop foarte slab (nimic greu local). Vrea răspunsuri scurte în română, pași clari de instalare, cost zero, fără emoji/SFX/„AI slop”, doar 1080p, fără cookies YouTube (doar rezervă). Face clipping pentru campanii cu reguli. Decide detaliile mărunte singur (anunță pe scurt ce a ales). Nu lăsa tokenul/cheile să ajungă în chat. Testează înainte să livrezi și spune ce n-ai putut verifica.
@@ -47,3 +47,16 @@ Coduri de eroare noi: unavail, live, full. Cache blob-uri: Cache API `klipro-b`,
 Testat in sandbox (servicii simulate): generare completa 2 clipuri 1080x1920; randare din editor care inlocuieste clipul vechi; lant AI NIM->Gemini->GitHub; Groq cazut -> subtitrari YouTube; YouTube blocat/indisponibil/live; yt-dlp agatat (timeout); stocare plina; cursa la push (reincercare); QC cu reincercare pe 3 trepte; UI Playwright iPhone (3 tap-uri = 1 job, reload, editor revine din cache, banner offline, limita GitHub, stare goala).
 NETESTAT pe GitHub real: workflow-urile Actions, yt-dlp real pe runner, formatul real Groq/NIM/Gemini/GitHub Models, detectoarele YuNet/YOLOX (in sandbox au rulat pe Haar), push real in klipro-storage, Safari/iPhone real (testat doar Chromium cu ecran iPhone).
 TODO: randare pe iPhone, polling prin webhook nu exista (ramane polling).
+
+
+## klipro32 (stiluri de clip noi)
+**Stil clip** (campul `lay` din job/spec; in Generare si in Editor, tab nou „Stil"): `auto` (ca inainte) | `full` (9:16 pe om) | `wide` (tot cadrul + blur) | `split` (2 oameni sus/jos) | `react` (om mărit pe un panou + tot cadrul sursei pe celalalt) | `illus` (desene AI pe un panou + oamenii pe celalalt: 1 om = panou plin, 2 oameni = alaturi 540x960 fiecare). `swap` inverseaza ordinea. `react` si `illus` = 2 panouri 1080x960 FIXE tot clipul, hook sus, subtitrari pe cusatura (ca la split).
+- `prep.json` are acum `lay`, `ppl` (persoane stabile, `vision.people()`: fata care sta pe loc in >=25% din cadre; cele din continut se ignora), `fa` (2 oameni global), iar fiecare scena are `am` (ce a decis Auto). `full/wide/split` fortate rescriu `scenes[].mode` (in prepare_clip si in editor `setLay`).
+- `render.py`: `ppl_plan` (matematica taierii; oglindita in `pplPlan` din editor.js), `people_vf`, `screen_vf`, `ill_vf` (zoompan lent alternat), `ill_segments`; `build_clip(..., ills={fisier: cale})`. Daca lipsesc ilustratiile, clipul se randeaza normal si primeste avertisment in `qc`.
+- Spec nou (editor → render): `lay, swap, pz (zoom om 0.5-2), px, py (pozitie manuala), ppl, ill:[{a,b,f}], ill_id`.
+- **Ilustratii** (`illus.py`): `plan_many` = AI de text (NIM Qwen → Gemini → GitHub Models) scrie 4-9 scene/clip in engleza (1 cerere la cateva clipuri; rezerva locala fara AI); `draw` = FLUX.1-schnell prin `ai.api.nvidia.com/v1/genai/black-forest-labs/flux.1-schnell` (aceeasi cheie nvapi, 1152x1024, ~35 cereri/min, 401/402/403 → oprit), rezerva Pollinations anonim (1 cerere/16 s, max 10, se opreste dupa 2 esecuri). Stiluri desen: `ist` = toon | comic | flat | real. Imaginile se pastreaza ca unitate separata in stocare `<pid>_ill` (kind `ill`: `ill0.jpg…` + `ill.json`), 48 h ca restul.
+- Job nou `mode: illus` (din editor, butonul „Genereaza ilustratiile"): pipeline.illus_mode; workflow-ul il trateaza ca `render` (fara yt-dlp/docker). In `generate` cu `lay=illus`, desenele se fac in fundal cat se pregatesc clipurile.
+- Slujbele AI acum: Groq Whisper = transcriere | NVIDIA Qwen = momente + hook-uri + scene de ilustratii | NVIDIA FLUX = desene | Gemini = reguli + descrieri (+ rezerva) | GitHub Models = rezerva | CPU local = fete/oameni/scene/cadrare.
+- Fisiere schimbate: illus.py (nou), vision.py, render.py, subs.py (`hooktop`), pipeline.py, clip.yml, js/github.js, js/editor.js, js/app.js, index.html, app.css, sw.js (cache klipro32).
+**Testat in sandbox:** randare react/illus (1 si 2 oameni, swap, fara blur, ilustratii lipsa), generare completa cu `lay=illus` (2 clipuri, imagini in fundal, unitati publicate in git local), job `illus`, job `render` cu descarcare de ilustratii, vision.people pe date sintetice, UI Playwright (selector, editor, tab Stil, preview react/illus).
+**NETESTAT:** FLUX real pe cheia ta (format documentat, nu apelat), Pollinations real, fete reale in `people()` (YuNet/YOLOX nu s-au putut incarca in sandbox), calitatea desenelor/scenelor AI, cat consuma creditele gratuite NVIDIA, iPhone real.

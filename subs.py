@@ -71,7 +71,7 @@ def ass(c, CW, d, splits, S):
     WPOP = '\\fscx80\\fscy80\\t(0,110,\\fscx108\\fscy108)\\t(110,200,\\fscx100\\fscy100)' if st['pop'] else ''
     if S.get('hook', True) and c.get('hook'):
         h = c['hook'].upper(); hd = S.get('hookd', 'cutie'); a = '{\\fad(120,300)\\move(540,345,540,300,0,260)\\fscx55\\fscy55\\t(0,200,\\fscx112\\fscy112)\\t(200,360,\\fscx100\\fscy100)}'
-        if any(p_ <= 0.2 < q_ for p_, q_ in splits): a = '{\\an2\\pos(540,900)\\fad(120,300)\\fscx55\\fscy55\\t(0,200,\\fscx112\\fscy112)\\t(200,360,\\fscx100\\fscy100)}'  # split: hook deasupra cusaturii, nu peste fata de sus
+        if not S.get('hooktop') and any(p_ <= 0.2 < q_ for p_, q_ in splits): a = '{\\an2\\pos(540,900)\\fad(120,300)\\fscx55\\fscy55\\t(0,200,\\fscx112\\fscy112)\\t(200,360,\\fscx100\\fscy100)}'  # split: hook deasupra cusaturii, nu peste fata de sus
         if hd == 'neon': s += f"Dialogue: 0,{tm(0)},{tm(3.4)},G,,0,0,0,,{a[:-1]}\\1a&HFF&\\3c{col}\\bord10\\blur10}}{h}\n"
         s += f"Dialogue: 1,{tm(0)},{tm(3.4)},{'H' if hd == 'cutie' else 'G'},,0,0,0,,{a}{h}\n"
     if fx: s += f"Dialogue: 2,{tm(0)},{tm(d)},S,,0,0,0,,{{\\an7\\pos(0,1906)\\bord0\\shad0\\1c&H002E1DE1&\\fscx1\\p1\\t(0,{int(d * 1000)},\\fscx100)}}m 0 0 l 1080 0 l 1080 8 l 0 8\n"

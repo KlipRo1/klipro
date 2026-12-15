@@ -12,6 +12,69 @@ QUAL = {  # calitate: toate 1080x1920; difera doar compresia si viteza
 }
 BASE = {'blur': True, 'fx': True, 'subs': True, 'hook': True, 'kw': True, 'olw': 'norm', 'olc': '#000000', 'dy': 0, 'pop': True}
 
+# ---------------- stiluri cu panouri: „Reactie" (om + ecran) si „Ilustratii" (desen + oameni). Doua panouri 1080x960, fixe tot clipul ----------------
+PW, PH = OW, OH // 2
+PANELS = ('react', 'illus')
+
+def ppl_plan(ppl, w, h, spec):
+    """cum se taie panoul cu oameni (1080x960) din persoanele stabile ale clipului. Aceeasi matematica ca peopleRects() din js/editor.js.
+    -> {'kind': 'one'|'two', 'crops': [{cw, ch, y, x, tr}]}; 'two' = doi oameni alaturi (cate 540x960 fiecare)"""
+    z = float(np.clip(float(spec.get('pz') or 1.0), 0.5, 2.0)); px = spec.get('px'); py = spec.get('py'); ev = lambda v: int(v) // 2 * 2
+    P_ = sorted([p for p in (ppl or []) if p.get('fh')], key=lambda p: -(p.get('sc', 1) * p.get('fw', 0.1)))[:2]
+    if not P_: P_ = [{'cx': 0.5, 'cy': 0.38, 'fw': 0.1, 'fh': 0.14, 'tr': []}]
+    def crop(p, ar, k, manual, minw=0.0):
+        ch = float(np.clip(p['fh'] * h * k / z, 0.3 * h, h)); ch = max(ch, min(h, minw / ar)); cw = ch * ar
+        if cw > w: cw = w; ch = cw / ar
+        cxp = px if (manual and px is not None) else p['cx']; cyp = py if (manual and py is not None) else p['cy']
+        y = float(np.clip(cyp * h - 0.42 * ch, 0, h - ch)); x = float(np.clip(cxp * w - cw / 2, 0, w - cw))
+        tr = [] if (manual and px is not None) else [(t, float(np.clip(c * w - cw / 2, 0, w - cw))) for t, c in p.get('tr', [])]
+        return {'cw': ev(cw), 'ch': ev(ch), 'y': ev(y), 'x': x, 'tr': tr}
+    if len(P_) >= 2 and px is None and py is None:
+        P2 = sorted(P_, key=lambda p: p['cx']); c = [crop(p, 0.5625, 6.0, False) for p in P2]
+        if abs(P2[0]['cx'] - P2[1]['cx']) * w >= 0.8 * c[0]['cw']: return {'kind': 'two', 'crops': c}
+        both = {'cx': (P2[0]['cx'] + P2[1]['cx']) / 2, 'cy': min(P2[0]['cy'], P2[1]['cy']), 'fh': max(P2[0]['fh'], P2[1]['fh']), 'tr': []}   # stau aproape: un singur cadru pentru amandoi
+        return {'kind': 'one', 'crops': [crop(both, 1.125, 4.2, False, abs(P2[0]['cx'] - P2[1]['cx']) * w + 3.0 * max(P2[0]['fw'], P2[1]['fw']) * w)]}
+    return {'kind': 'one', 'crops': [crop(P_[0], 1.125, 4.2, True)]}
+
+def people_vf(src, out, pl, a, b):
+    """panoul cu oameni: eticheta `src` (sursa, deja taiata in timp) -> `out` 1080x960"""
+    def X(c):
+        P_ = [(max(0.0, tt - a), x) for tt, x in c['tr'] if a - 0.5 <= tt <= b + 0.5]
+        return xexpr(P_, f'{P_[0][1]:.1f}') if len(P_) >= 2 else f"{c['x']:.1f}"
+    cr = pl['crops']
+    if pl['kind'] == 'one':
+        c = cr[0]; return f"[{src}]crop={c['cw']}:{c['ch']}:'{X(c)}':{c['y']},scale={PW}:{PH}:flags=lanczos,setsar=1[{out}];"
+    c1, c2 = cr
+    return (f"[{src}]split=2[{out}a][{out}b];[{out}a]crop={c1['cw']}:{c1['ch']}:'{X(c1)}':{c1['y']},scale={PW // 2}:{PH}:flags=lanczos[{out}l];"
+            f"[{out}b]crop={c2['cw']}:{c2['ch']}:'{X(c2)}':{c2['y']},scale={PW // 2}:{PH}:flags=lanczos[{out}r];[{out}l][{out}r]hstack=inputs=2,setsar=1[{out}];")
+
+def screen_vf(src, out, S):
+    """panoul „ecran": tot cadrul sursei, centrat, cu fundal blur (sau negru) in 1080x960"""
+    if S.get('blur', True):
+        return (f"[{src}]split=2[{out}p][{out}q];[{out}p]scale=108:96:force_original_aspect_ratio=increase,crop=108:96,boxblur=6:2,scale={PW}:{PH}:flags=bicubic[{out}g];"
+                f"[{out}q]scale={PW}:{PH}:force_original_aspect_ratio=decrease:flags=lanczos[{out}f];[{out}g][{out}f]overlay=(W-w)/2:(H-h)/2,setsar=1[{out}];")
+    return f"[{src}]scale={PW}:{PH}:force_original_aspect_ratio=decrease:flags=lanczos,pad={PW}:{PH}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1[{out}];"
+
+def ill_vf(lab, ill, fps):
+    """ilustratiile (intrari ffmpeg cu poze) -> o singura banda 1080x960; zoom lent, alternat (spre interior / spre exterior). `ill` = [(index_intrare, cadre)]"""
+    s = ''
+    for k, (ix, nf) in enumerate(ill):
+        z0, z1 = (1.0, 1.1) if k % 2 == 0 else (1.1, 1.0)
+        s += (f"[{ix}:v]scale=2304:2048:flags=bicubic,setsar=1,zoompan=z='{z0}+({z1 - z0:.2f})*on/{max(1, nf)}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={PW}x{PH}:fps={fps:g},"
+              f"trim=end_frame={nf},setpts=PTS-STARTPTS[{lab}g{k}];")
+    return s + ''.join(f'[{lab}g{k}]' for k in range(len(ill))) + f'concat=n={len(ill)}:v=1:a=0[{lab}i];'
+
+def ill_segments(raw, ills, a, b, fps):
+    """segmentele de ilustratii -> [(fisier, nr_cadre)] fara goluri, exact cat clipul. Segmentele fara poza sau sub 0,8 s se sar (timpul trece la cel dinainte)"""
+    s_ = sorted([x for x in raw if ills.get(x.get('f')) and (x.get('b') or b) > a + 0.2 and x['a'] < b - 0.2], key=lambda x: x['a'])
+    if not s_: return []
+    st = [a]; fl = [ills[s_[0]['f']]]
+    for x in s_[1:]:
+        t = min(b, max(a, float(x['a'])))
+        if t - st[-1] >= 0.8 and b - t >= 0.8: st.append(t); fl.append(ills[x['f']])
+    B = [round((t - a) * fps) for t in st] + [round((b - a) * fps)]
+    return [(f, max(1, B[k + 1] - B[k])) for k, f in enumerate(fl)]
+
 def norm_style(st):
     """stilul din UI (cap, color, wpl 'auto' ...) -> stilul folosit la randare"""
     s = {**BASE, **(st or {})}
@@ -22,6 +85,15 @@ def chain(i, sb, lab, w, h, cw, X, S):
     """filtrele unei scene: crop (plin), wide (tot cadrul + blur) sau two (split sus/jos)"""
     tr = f"movie=seg{i}.mp4:seek_point={max(0, sb['a'] - 0.5):.3f}:streams=dv[m{lab}];[m{lab}]trim=start={sb['a']:.4f}:end={sb['b']:.4f},setpts=PTS-STARTPTS,"
     mode, par = sb['mode']
+    if mode == 'panel':
+        s = tr + f"null[{lab}x];"
+        if par['kind'] == 'react':
+            s += f"[{lab}x]split=2[{lab}y][{lab}z];" + people_vf(f'{lab}y', f'{lab}p', par['pl'], sb['a'], sb['b']) + screen_vf(f'{lab}z', f'{lab}s', S)
+            top, bot = (f'{lab}s', f'{lab}p') if par['swap'] else (f'{lab}p', f'{lab}s')
+        else:
+            s += people_vf(f'{lab}x', f'{lab}p', par['pl'], sb['a'], sb['b']) + ill_vf(lab, par['ill'], par['fps'])
+            top, bot = (f'{lab}p', f'{lab}i') if par['swap'] else (f'{lab}i', f'{lab}p')
+        return s + f"[{top}][{bot}]vstack=inputs=2,setsar=1[{lab}];"
     if mode == 'two':
         c = two_crops(par, w, h)
         return tr + f"split=2[{lab}p][{lab}q];[{lab}p]crop={c[0][0]}:{c[0][1]}:'{X[0]}':{c[0][3]},scale={OW}:{OH // 2}:flags=lanczos[{lab}t];[{lab}q]crop={c[1][0]}:{c[1][1]}:'{X[1]}':{c[1][3]},scale={OW}:{OH // 2}:flags=lanczos[{lab}b];[{lab}t][{lab}b]vstack=inputs=2,setsar=1[{lab}];"
@@ -60,8 +132,8 @@ def qc(f, D):
     except Exception as e: warn.append(f'qc indisponibil: {e}')
     return bad, warn
 
-def build_clip(n, spec, src, pr, threads, quality='inalt', brolls=None, out=OUT):
-    """pregateste comanda ffmpeg pentru un clip. spec = {a,b,scenes,words,hook,keys,style,broll}; src = fisierul sursa (segment sau master);
+def build_clip(n, spec, src, pr, threads, quality='inalt', brolls=None, out=OUT, ills=None):
+    """pregateste comanda ffmpeg pentru un clip. spec = {a,b,scenes,words,hook,keys,style,broll,lay,swap,pz,px,py,ppl,ill}; ills = {fisier_ilustratie: cale}; src = fisierul sursa (segment sau master);
     pr = (w,h,fps,dur). Nu ruleaza nimic; intoarce dict-ul `bt` cu comanda. Nu foloseste variabile globale (poate rula in paralel)."""
     S = norm_style(spec.get('style')); w, h, fps, dur = pr; cw = min(w, int(h * 9 / 16) // 2 * 2)
     if os.path.lexists(f'seg{n}.mp4') and os.path.abspath(f'seg{n}.mp4') != os.path.abspath(src): os.remove(f'seg{n}.mp4')
@@ -69,9 +141,18 @@ def build_clip(n, spec, src, pr, threads, quality='inalt', brolls=None, out=OUT)
     sn = lambda t: round(t * fps) / fps
     a = sn(max(0.0, float(spec['a']))); b = sn(min(dur, float(spec['b']))); D = b - a
     if D < 3: raise RuntimeError('clip prea scurt')
+    pan = None; note = []; ill_ins = []; lay = spec.get('lay') or 'auto'
+    if lay in PANELS:   # „Reactie" / „Ilustratii": doua panouri fixe, fara scene
+        pan = {'kind': lay, 'swap': bool(spec.get('swap')), 'pl': ppl_plan(spec.get('ppl'), w, h, spec), 'fps': fps, 'ill': []}
+        if lay == 'illus':
+            sg = ill_segments(spec.get('ill') or [], ills or {}, a, b, fps)
+            if not sg: pan = None; note.append('ilustrațiile lipsesc: clip randat în stilul normal')
+            else:
+                for k, (f_, nf) in enumerate(sg): ill_ins += ['-loop', '1', '-framerate', f'{fps:g}', '-t', f'{nf / fps + 0.3:.3f}', '-i', f_]; pan['ill'].append((k + 1, nf))
+    if pan: S['hooktop'] = True
     sc = sorted(spec.get('scenes') or [{'a': 0, 'b': dur, 'mode': 'crop'}], key=lambda s: s['a'])
     bounds = sorted({a, b, *[sn(s['a']) for s in sc if a + 0.3 < s['a'] < b - 0.3]}); subs = []; TW = {}; TXS = {}
-    for x, y in zip(bounds, bounds[1:]):
+    for x, y in (zip(bounds, bounds[1:]) if not pan else ()):
         if y - x < 2 / fps: continue
         mid = (x + y) / 2; s_ = next((s for s in sc if s['a'] <= mid < s['b']), sc[-1]); mode = s_.get('mode', 'crop')
         if mode == 'split' and not s_.get('fa'): mode = 'wide'
@@ -87,6 +168,7 @@ def build_clip(n, spec, src, pr, threads, quality='inalt', brolls=None, out=OUT)
             else: TXS[key] = [(t_, float(np.clip(cx * w - cw / 2, 0, w - cw))) for t_, cx in (s_.get('tr') or [])] or [(x, float(np.clip(s_.get('cx', 0.5) * w - cw / 2, 0, w - cw)))]
         subs.append({'a': x, 'b': y, 'mode': md})
         print(f'clip {n + 1}: scena [{x:.1f}-{y:.1f}s] -> {mode}', flush=True)
+    if pan: subs = [{'a': a, 'b': b, 'mode': ('panel', pan)}]
     if not subs: subs = [{'a': a, 'b': b, 'mode': ('one', None)}]
     def Xf(sb):
         if sb['mode'][0] == 'two': return xf2(TW, sb, w, h)
@@ -97,18 +179,18 @@ def build_clip(n, spec, src, pr, threads, quality='inalt', brolls=None, out=OUT)
         return xexpr(pts, f'{pts[0][1]:.1f}')
     words = [x for x in spec.get('words', []) if a - 0.15 <= x[1] and x[2] <= b + 0.2]
     CW = [(u, max(0.0, s - a), min(D, e - a)) for u, s, e in words]; CW = [(u, s, e if e > s else s + 0.2) for u, s, e in CW]
-    splits = [(sb['a'] - a, sb['b'] - a) for sb in subs if sb['mode'][0] == 'two']
+    splits = [(sb['a'] - a, sb['b'] - a) for sb in subs if sb['mode'][0] in ('two', 'panel')]
     hook = (spec.get('hook') or '').strip(); S['hook'] = bool(hook) and S.get('hook', True)
     open(f'c{n}.ass', 'w').write(ass({'hook': hook, 'keys': spec.get('keys', [])}, CW, D, splits, S))
-    ins = []; extra = ''; nb = 0; last = 'vb0'
-    for k, bi in enumerate(spec.get('broll', [])):
+    ins = list(ill_ins); extra = ''; nb = 0; last = 'vb0'
+    for k, bi in enumerate([] if pan else spec.get('broll', [])):
         ra = max(0.0, float(bi['a']) - a); rb = min(D, float(bi['b']) - a); fn = (brolls or {}).get(k)
         if rb - ra < 0.5 or not fn: continue
         nb += 1; ins += ['-i', fn]
         extra += f"[{nb}:v]fps=30,trim=duration={rb - ra:.3f},setpts=PTS-STARTPTS+{ra:.3f}/TB,scale={OW}:{OH}:force_original_aspect_ratio=increase,crop={OW}:{OH},setsar=1[bk{nb}];[{last}][bk{nb}]overlay=enable='between(t,{ra:.3f},{rb:.3f})':eof_action=pass[vb{nb}];"; last = f'vb{nb}'
     def mk(lvl):
         """lvl 0 = complet | 1 = filtre simple (fara eq/unsharp/loudnorm, 2 fire) | 2 = ca 1, dar fara scene multiple/B-roll/subtitrari arse (ultima sansa)"""
-        sbs = subs if lvl < 2 else [{'a': a, 'b': b, 'mode': subs[0]['mode'] if subs[0]['mode'][0] != 'two' else ('wide', None)}]
+        sbs = subs if lvl < 2 else [{'a': a, 'b': b, 'mode': subs[0]['mode'] if subs[0]['mode'][0] not in ('two', 'panel') else ('wide', None)}]
         fg = fgraph(n, a, b, sbs, w, h, cw, Xf, S, min(lvl, 1))
         lv = last if lvl < 2 else 'vb0'
         fg += '[vb0];' + (extra if lvl < 2 else '') + '[' + lv + ']' + (f'ass=c{n}.ass:fontsdir=fonts' if lvl < 2 else 'null') + '[vo]'
@@ -116,7 +198,7 @@ def build_clip(n, spec, src, pr, threads, quality='inalt', brolls=None, out=OUT)
         q = QUAL.get(quality, QUAL['inalt']) if lvl == 0 else QUAL['rapid']
         return ['ffmpeg', '-y', '-v', 'error', '-f', 'lavfi', '-i', 'anullsrc=d=0.1', *(ins if lvl < 2 else []), '-filter_complex_script', f'fg{n}.txt', '-map', '[vo]', '-map', '[ac]', '-c:v', 'libx264', *q,
                 '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-threads', str(threads if lvl == 0 else 2), '-movflags', '+faststart', '-c:a', 'aac', '-b:a', '160k', f'{out}/clip{n + 1}.mp4']
-    return {'n': n, 'D': D, 'h': h, 'cmd': mk(0), 'mk': mk, 'hook': hook, 'out': out}
+    return {'n': n, 'D': D, 'h': h, 'cmd': mk(0), 'mk': mk, 'hook': hook, 'out': out, 'note': note}
 
 def _run(cmd, timeout=1200):
     try: return sp.run(cmd, capture_output=True, text=True, timeout=timeout)
@@ -135,7 +217,7 @@ def encode_clip(bt):
             if not bad:
                 _run(['ffmpeg', '-y', '-v', 'error', '-ss', '1.0', '-i', f, '-frames:v', '1', '-vf', 'scale=360:-2', '-q:v', '4', f'{o}/thumb{n + 1}.jpg'], 60)
                 if lvl: warn = warn + [f'randat cu setari simple (încercarea {lvl + 1})']
-                return True, '', warn, round(time.time() - t)
+                return True, '', warn + bt.get('note', []), round(time.time() - t)
         print(f'clip {n + 1}: încercarea {lvl + 1} a picat ({why[:90]}), {"reîncerc cu setări mai simple" if lvl < 2 else "renunț"}', flush=True)
         for z in (f, f'{o}/thumb{n + 1}.jpg'):
             try: os.remove(z)

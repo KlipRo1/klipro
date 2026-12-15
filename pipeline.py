@@ -5,7 +5,7 @@
 import os, sys, json, glob, time, shutil, traceback, threading, requests, numpy as np, subprocess as sp
 from concurrent.futures import ThreadPoolExecutor
 from common import *
-import ai, moments, vision, render as R
+import ai, moments, vision, illus, render as R
 from subs import get_fonts
 
 PUBL = threading.Lock(); NPUB = [0]
@@ -64,7 +64,7 @@ def prepare_clip(idea, words, out, pid, seg):
         if x - ed[-1] >= 0.6: ed.append(x)
     ed.append(b0); ed2 = []
     for x, y in zip(ed, ed[1:]): ed2 += [x] + [z for z in vision.runs(smp, a0, x, y) if z - x >= 0.6 and y - z >= 0.6]
-    ed = ed2 + [b0]; scenes = []
+    ed = ed2 + [b0]; scenes = []; lay = J.get('lay', 'auto'); ppl = vision.people(smp, a0, w, h); fa_g = fa_of(smp)
     for x, y in zip(ed, ed[1:]):
         S_ = [smp[j] for j in range(len(smp)) if x <= a0 + j / 3 < y]; md = vision.decide(S_, w, h, cw, layout)
         mode = {'one': 'crop', 'wide': 'wide', 'two': 'split'}.get(md[0], 'crop')
@@ -87,16 +87,24 @@ def prepare_clip(idea, words, out, pid, seg):
         cx0 = float(np.median([v for _, v in tr])) if tr else 0.5
         scenes.append({'a': round(x, 2), 'b': round(y, 2), 'mode': mode, 'n': int(np.median([len(q) for q in S_])) if S_ else 0, 'cx': round(cx0, 4), 'tr': thin(tr), 'fa': fa, 'tr2': [thin(tr2[0]), thin(tr2[1])] if fa else None})
         print(f'scena [{x:.1f}-{y:.1f}s] oameni={scenes[-1]["n"]} -> {mode}', flush=True)
+    for sc in scenes: sc['am'] = sc['mode']   # ce a decis „Auto"; editorul se intoarce aici cand alegi din nou Auto
+    if lay in ('full', 'wide', 'split'):      # stil fortat pe tot clipul (video vertical ramane mereu „plin")
+        for sc in scenes:
+            if w / h < 1.3 or lay == 'full': sc['mode'] = 'crop'
+            elif lay == 'wide': sc['mode'] = 'wide'
+            else: sc['fa'] = sc['fa'] or fa_g; sc['mode'] = 'split' if sc['fa'] else ('wide' if len(ppl) >= 2 else 'crop')
+    print(f'stil clip: {lay} | oameni stabili: {len(ppl)}', flush=True)
     br = [{'at': round(b['at'] - s0, 1), 'q': b['q'], 'c': pexels(b['q'])} for b in idea.get('broll', [])]
     wl = [[x[0], round(x[1] - s0, 2), round(x[2] - s0, 2)] for x in words if idea['start'] - 8 <= x[1] <= idea['end'] + 8 and x[1] - s0 < dur + 1]
-    prep = {'v': 2, 'pid': pid, 'aid': JOB, 'idea': idea, 'w': w, 'h': h, 'fps': fps, 'dur': round(dur, 2), 't0': round(s0, 2), 'cw': cw, 'a': round(idea['start'] - s0, 2), 'b': round(idea['end'] - s0, 2), 'words': wl, 'scenes': scenes, 'broll': br, 'src_h': h}
+    prep = {'v': 2, 'pid': pid, 'aid': JOB, 'idea': idea, 'w': w, 'h': h, 'fps': fps, 'dur': round(dur, 2), 't0': round(s0, 2), 'cw': cw, 'a': round(idea['start'] - s0, 2), 'b': round(idea['end'] - s0, 2), 'words': wl, 'scenes': scenes, 'broll': br, 'src_h': h, 'lay': lay, 'ppl': ppl, 'fa': fa_g}
     st = {**R.BASE, **(J.get('style') or {}), 'hook': bool(J.get('hook', True)), 'subs': bool(J.get('subs', True)), 'blur': bool(J.get('blur', True)), 'kw': bool(J.get('kw', True)), 'fx': bool(J.get('fx', True))}
-    prep['spec'] = {'hook': idea['hooks'][0], 'style': st}   # exact ce s-a randat; editorul porneste de aici
+    prep['spec'] = {'hook': idea['hooks'][0], 'style': st, 'lay': lay, 'swap': bool(J.get('swap')), 'pz': 1, 'ist': J.get('ist', 'toon')}   # exact ce s-a randat; editorul porneste de aici
     json.dump(prep, open(out + '/prep.json', 'w'), ensure_ascii=False); unit(out, pid, 'prep')
     return prep
 def spec_of(prep):
     i = prep['idea']
-    return {'a': prep['a'], 'b': prep['b'], 'scenes': prep['scenes'], 'words': prep['words'], 'hook': prep['spec']['hook'], 'keys': i.get('keys', []), 'style': prep['spec']['style'], 'broll': []}
+    return {'a': prep['a'], 'b': prep['b'], 'scenes': prep['scenes'], 'words': prep['words'], 'hook': prep['spec']['hook'], 'keys': i.get('keys', []), 'style': prep['spec']['style'], 'broll': [],
+            'lay': prep['spec'].get('lay', 'auto'), 'swap': prep['spec'].get('swap', False), 'pz': prep['spec'].get('pz', 1), 'ppl': prep.get('ppl') or [], 'ill': []}
 
 # ======================= GENERATE =======================
 def generate():
@@ -120,6 +128,14 @@ def generate():
     mark('selectie_ai', T); ai.quota_save()
     Wc = [w for w in W if not moments.is_fill(w[0])]; n = len(cands)
     for k, c in enumerate(cands): c['k'] = k; c['dur'] = round(c['end'] - c['start']); c.setdefault('broll', []); c['start'] = round(c['start'], 2); c['end'] = round(c['end'], 2); c['text'] = c.get('text', '')[:240]
+    LAY = J.get('lay', 'auto'); ILL = {}; ex_ill = None
+    if LAY == 'illus':   # AI-ul de text scrie scenele (1 cerere la cateva clipuri), FLUX deseneaza in fundal cat pregatim clipurile
+        prog(49, 'Scriu scenele ilustrațiilor'); T = time.time(); items = []
+        for k, c in enumerate(cands):
+            s0 = max(0.0, c['start'] - 6); wr = [[x[0], x[1] - s0, x[2] - s0] for x in Wc if c['start'] - 0.2 <= x[1] <= c['end'] + 0.2]
+            items.append({'i': k, 'title': c['title'], 'a': c['start'] - s0, 'b': c['end'] - s0, 'lines': illus.lines(wr, c['start'] - s0, c['end'] - s0)})
+        shots = illus.plan_many(items, rules); mark('ilustratii_scene', T); ex_ill = ThreadPoolExecutor(1)
+        for k, c in enumerate(cands): ILL[k] = ex_ill.submit(illus.draw, shots.get(k) or [], J.get('ist', 'toon'), f'{OUT}/i{k}', abs(hash(JOB)) % 100000 + k, c['end'] - max(0.0, c['start'] - 6))
     ncpu = os.cpu_count() or 2; WK = 2 if ncpu >= 4 else 1; TH = max(2, -(-ncpu // WK))
     ready = [0]; prepared = [0]; failed = []; T5 = time.time(); lk = threading.Lock()
     def step(txt): prog(40 + int(58 * (prepared[0] + ready[0]) / (2 * n)), txt, ready=ready[0], total=n)
@@ -127,22 +143,23 @@ def generate():
         if k >= n: return
         try: dl_segment(max(0.0, cands[k]['start'] - 6), cands[k]['end'] + 6, f'seg{k}')
         except BaseException as e: print('descărcare anticipată eșuată', k, repr(e)[:80], flush=True)
-    def finish(i, bt, pdir, cdir, prep, c):
+    def finish(i, bt, pdir, cdir, prep, c, idir=None):
         ok = False
         try:
             ok, why, warn, secs = R.encode_clip(bt); print(f'clip {i + 1}: {"ok" if ok else "EȘUAT " + why[:80]} în {secs}s', flush=True)
             if ok:
                 meta = [{'file': f'clip{i + 1}.mp4', 'pid': prep['pid'], 'title': c['title'], 'hook': prep['spec']['hook'], 'desc': c.get('desc', ''), 'reason': c.get('why', ''), 'score': c['score'], 'dur': round(bt['D'], 1), 'src_h': bt['h'], 'qc': warn, 'video': vtitle}]
-                json.dump(meta, open(cdir + '/meta.json', 'w'), ensure_ascii=False); unit(cdir, f'{JOB}_c{i}', 'clips'); publish(pdir, cdir)
+                json.dump(meta, open(cdir + '/meta.json', 'w'), ensure_ascii=False); unit(cdir, f'{JOB}_c{i}', 'clips'); publish(pdir, cdir, *([idir] if idir else []))
                 with lk: ready[0] += 1
             else:
-                publish(pdir)   # momentul ramane editabil manual
+                publish(pdir, *([idir] if idir else []))   # momentul ramane editabil manual
                 with lk: failed.append({'title': c['title'], 'why': why[:200]})
         except Exception as e:
             print(f'clip {i + 1} nepublicat:', repr(e)[:160], flush=True)
             with lk: failed.append({'title': c['title'], 'why': str(e)[:200]})
         finally:
             shutil.rmtree(pdir, ignore_errors=True); shutil.rmtree(cdir, ignore_errors=True)
+            if idir: shutil.rmtree(idir, ignore_errors=True)
             for z in glob.glob(f'seg{i}.*') + glob.glob(f'low_seg{i}.*') + [f'c{i}.ass', f'fg{i}.txt']:
                 try: os.remove(z)
                 except OSError: pass
@@ -154,14 +171,20 @@ def generate():
         pdir = f'{OUT}/p{i}'; cdir = f'{OUT}/c{i}'; os.makedirs(cdir, exist_ok=True)
         try:
             prep = prepare_clip(c, Wc, pdir, f'{JOB}_{i}', f'seg{i}'); prepared[0] += 1
-            bt = R.build_clip(i, spec_of(prep), f'seg{i}.mp4', (prep['w'], prep['h'], prep['fps'], prep['dur']), TH, quality, None, out=cdir)
-            futs.append(ex_enc.submit(finish, i, bt, pdir, cdir, prep, c))
+            spec = spec_of(prep); ills = {}; idir = None
+            if LAY == 'illus':
+                segs = ILL[i].result() if i in ILL else []; idir = f'{OUT}/i{i}'
+                if segs: ills = {g['f']: f'{idir}/{g["f"]}' for g in segs}; spec['ill'] = [{'a': g['a'], 'b': g['b'], 'f': g['f']} for g in segs]; unit(idir, f'{prep["pid"]}_ill', 'ill')
+                else: shutil.rmtree(idir, ignore_errors=True); idir = None
+            bt = R.build_clip(i, spec, f'seg{i}.mp4', (prep['w'], prep['h'], prep['fps'], prep['dur']), TH, quality, None, out=cdir, ills=ills)
+            futs.append(ex_enc.submit(finish, i, bt, pdir, cdir, prep, c, idir))
         except Exception as e:
             print(f'clip {i + 1} nu s-a pregătit:', repr(e)[:200], flush=True); failed.append({'title': c['title'], 'why': str(e)[:200]})
             if isinstance(e, Fatal) and e.code in ('cookies', 'download', 'unavail', 'live', 'full') and not prepared[0] and not failed[:-1]: raise   # primul clip pica din cauza YouTube/stocare: oprim si anuntam clar (workflow-ul reia singur la cookies/download)
             shutil.rmtree(pdir, ignore_errors=True); shutil.rmtree(cdir, ignore_errors=True)
     for f in futs: f.result()
     ex_enc.shutdown(); ex_dl.shutdown(wait=False); mark('clipuri', T5)
+    if ex_ill: ex_ill.shutdown(wait=False)
     if not ready[0]:
         if any('stocarea' in x['why'] for x in failed): raise Fatal('full', failed[0]['why'])
         raise Fatal('render', '; '.join(x['why'] for x in failed)[:240] or 'nu s-a putut randa niciun clip')
@@ -202,12 +225,25 @@ def render_mode():
     want = [(n, k, bi['url']) for n, it in enumerate(items) for k, bi in enumerate(it['spec'].get('broll', []))]; BR = {}
     if want:
         with ThreadPoolExecutor(6) as ex: BR = dict(ex.map(dlb, want))
+    def dli(a):
+        n, uid, f = a; fn = f'i{n}_{f}'
+        for t in range(3):
+            try:
+                r = requests.get(f'https://api.github.com/repos/{OWNER}/klipro-storage/contents/{uid}/{f}?ref=clips', headers=hd, timeout=(15, 60))
+                if r.status_code == 200 and len(r.content) > 1000: open(fn, 'wb').write(r.content); return (n, f), fn
+                if r.status_code == 404: break
+            except Exception as e: print('ilustratie', f, repr(e)[:60], flush=True)
+            time.sleep(2 + 3 * t)
+        return (n, f), None
+    wi = [(n, it['spec'].get('ill_id') or it['pid'] + '_ill', g['f']) for n, it in enumerate(items) if it['spec'].get('lay') == 'illus' for g in it['spec'].get('ill') or []]; IL = {}
+    if wi:
+        with ThreadPoolExecutor(6) as ex: IL = dict(ex.map(dli, wi))
     rd = f'{OUT}/r'; os.makedirs(rd, exist_ok=True); built = []; fails = []; T4 = time.time()
     for n, it in enumerate(items):
         spec = it['spec']; pid = it['pid']; ttl = spec.get('title') or f'clip {n + 1}'
         try:
             if pid not in MF: raise RuntimeError('sursa nu mai există (au trecut 48 h)')
-            bt = R.build_clip(n, spec, MF[pid], PR[pid], TH, quality, {k: BR.get((n, k)) for k in range(len(spec.get('broll', [])))}, out=rd)
+            bt = R.build_clip(n, spec, MF[pid], PR[pid], TH, quality, {k: BR.get((n, k)) for k in range(len(spec.get('broll', [])))}, out=rd, ills={f: v for (m, f), v in IL.items() if m == n and v})
             built.append({**bt, 'pid': pid, 'spec': spec, 'ttl': ttl})
         except Exception as e: print(f'clip {n + 1} nu se poate pregăti: {e!r}', flush=True); fails.append({'title': ttl, 'why': str(e)[:140]})
     mark('pregatire', T4)
@@ -227,15 +263,26 @@ def render_mode():
     json.dump(meta, open(rd + '/meta.json', 'w'), ensure_ascii=False); unit(rd, JOB, 'clips'); prog(97, 'Salvez în stocare'); publish(rd)
     return {'n': len(ok), 'failed': fails, 'workers': WK, 'cpu': ncpu, 'clip_s': secs}
 
+# ======================= ILLUS (ilustratii pentru un clip din editor) =======================
+def illus_mode():
+    pid = J['pid']; a = float(J['a']); b = float(J['b']); words = J.get('words') or []; d = f'{OUT}/i'
+    prog(10, 'Scriu scenele ilustrațiilor'); T = time.time(); ai.quota_load()
+    shots = illus.plan_many([{'i': 0, 'title': J.get('title', ''), 'a': a, 'b': b, 'lines': illus.lines(words, a, b)}], (J.get('rules') or '').strip()); ai.quota_save(); mark('scene', T)
+    if not shots.get(0): raise Fatal('illus', 'nu am putut scrie scenele')
+    prog(30, f'Desenez {len(shots[0])} ilustrații'); T = time.time(); segs = illus.draw(shots[0], J.get('ist', 'toon'), d, abs(hash(JOB)) % 100000, b); mark('desen', T)
+    if not segs: raise Fatal('illus', 'nicio imagine generată (cheia NVIDIA lipsește sau limita zilnică e atinsă)')
+    unit(d, f'{pid}_ill', 'ill'); prog(92, 'Salvez ilustrațiile'); publish(d)
+    return {'n': len(segs), 'failed': [] if len(segs) == len(shots[0]) else [{'title': 'ilustrații', 'why': f'{len(shots[0]) - len(segs)} din {len(shots[0])} nu s-au putut desena'}]}
+
 # ======================= intrare =======================
 def main():
     try:
-        extra = {'generate': generate, 'render': render_mode}[MODE]()
+        extra = {'generate': generate, 'render': render_mode, 'illus': illus_mode}[MODE]()
         mark('total', T0); res = {'ok': True, 'code': '', 'timing': TM, 'ai': ai.stats(), **extra}
         print('timpi:', TM, '| apeluri AI:', ai.stats(), flush=True)
     except Fatal as e:
         traceback.print_exc(); res = {'ok': False, 'code': e.code, 'msg': e.msg, 'retry': NPUB[0] == 0 and e.code in ('cookies', 'download'), 'ai': ai.stats()}
     except Exception as e:
-        traceback.print_exc(); res = {'ok': False, 'code': 'render' if MODE == 'render' else 'crash', 'msg': repr(e)[-300:], 'ai': ai.stats()}
+        traceback.print_exc(); res = {'ok': False, 'code': MODE if MODE in ('render', 'illus') else 'crash', 'msg': repr(e)[-300:], 'ai': ai.stats()}
     json.dump(res, open(OUT + '/result.json', 'w'), ensure_ascii=False); prog_flush(); sys.exit(0 if res['ok'] else 1)
 main()
