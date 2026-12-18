@@ -36,6 +36,42 @@ def ppl_plan(ppl, w, h, spec):
         return {'kind': 'one', 'crops': [crop(both, 1.125, 4.2, False, abs(P2[0]['cx'] - P2[1]['cx']) * w + 3.0 * max(P2[0]['fw'], P2[1]['fw']) * w)]}
     return {'kind': 'one', 'crops': [crop(P_[0], 1.125, 4.2, True)]}
 
+
+# ---------------- Reactie cu CAMERA EXACTA: camera (taiata fix pe dreptunghiul ei) sus, ecranul/jocul mare jos ----------------
+CAMR = (0.30, 0.44)   # cat din inaltime poate lua camera cand inaltimea e automata
+def cam_plan(cam, ppl, w, h, spec):
+    """geometria stilului Reactie cu camera detectata. Aceeasi matematica ca camPlan() din js/editor.js.
+    cam = {x,y,w,h} relativ la sursa. -> {Hc, Hp, cam:(x,y,cw,ch), win:(x,y,vw,vh), dw, dh, exact, up}"""
+    ev = lambda v: int(v) // 2 * 2; cl = lambda v, a, b: max(a, min(b, v))
+    bx, by, bw, bh = cam['x'] * w, cam['y'] * h, cam['w'] * w, cam['h'] * h
+    chs = spec.get('ch'); Hc = ev(OH * cl(float(chs), 0.22, 0.55)) if chs else ev(cl(PW * bh / bw, CAMR[0] * OH, CAMR[1] * OH)); Hp = OH - Hc
+    z = cl(float(spec.get('pz') or 1.0), 1.0, 3.0); ar = PW / Hc; cw0, ch0 = bw / z, bh / z
+    if cw0 / ch0 > ar: cw, chh = ch0 * ar, ch0
+    else: cw, chh = cw0, cw0 / ar
+    p = (ppl or [None])[0]; fcx = p['cx'] * w if p and bx <= p['cx'] * w <= bx + bw else bx + bw / 2; fcy = p['cy'] * h if p and by <= p['cy'] * h <= by + bh else by + bh / 2
+    cx_ = cl(fcx - cw / 2, bx, bx + bw - cw); cy_ = cl(fcy - 0.45 * chh, by, by + bh - chh)
+    cz = spec.get('cz'); cz = 0.7 if cz is None else cl(float(cz), 0.0, 1.0)
+    sx = spec.get('sx'); sx = (0.5 + (0.5 - (bx + bw / 2) / w) * 0.2) if sx is None else cl(float(sx), 0.0, 1.0)
+    fill_w = min(w, h * PW / Hp); crop_w = w + (fill_w - w) * cz; need_h = crop_w * Hp / PW; exact = need_h <= h + 1
+    vw = min(w, crop_w); vh = need_h if exact else h
+    vw, vh = ev(vw), ev(vh); r = min(PW / vw, Hp / vh); dw, dh = (PW, Hp) if exact else (ev(vw * r), ev(vh * r))
+    wx = cl(sx * w - vw / 2, 0, w - vw); wy = cl(0.5 * h - vh / 2, 0, h - vh)
+    return {'Hc': Hc, 'Hp': Hp, 'cam': (ev(cx_), ev(cy_), ev(cw), ev(chh)), 'win': (ev(wx), ev(wy), vw, vh), 'dw': dw, 'dh': dh, 'exact': exact, 'up': PW / max(2, ev(cw))}
+
+def cam_vf(src, out, cp):
+    """camera: taiere exacta + (daca e marita mult) usoara curatare de zgomot inainte de marire si claritate dupa"""
+    x, y, cw, ch = cp['cam']; up = cp['up']
+    return (f"[{src}]crop={cw}:{ch}:{x}:{y}" + (',hqdn3d=1.2:1.2:5:5' if up > 1.5 else '') + f",scale={PW}:{cp['Hc']}:flags=lanczos" + (',unsharp=3:3:0.7' if up > 1.3 else '') + f",setsar=1[{out}];")
+
+def content_vf(src, out, cp, S):
+    """ecranul/jocul: fereastra aleasa din sursa, umple panoul (sau, daca nu umple, intra intreaga pe un fundal blur)"""
+    x, y, vw, vh = cp['win']; Hp = cp['Hp']
+    if cp['exact']: return f"[{src}]crop={vw}:{vh}:{x}:{y},scale={PW}:{Hp}:flags=lanczos,setsar=1[{out}];"
+    if S.get('blur', True):
+        return (f"[{src}]crop={vw}:{vh}:{x}:{y},split=2[{out}p][{out}q];[{out}p]scale=108:{max(2, Hp // 10)}:force_original_aspect_ratio=increase,crop=108:{max(2, Hp // 10)},boxblur=6:2,scale={PW}:{Hp}:flags=bicubic[{out}g];"
+                f"[{out}q]scale={cp['dw']}:{cp['dh']}:flags=lanczos[{out}f];[{out}g][{out}f]overlay=(W-w)/2:(H-h)/2,setsar=1[{out}];")
+    return f"[{src}]crop={vw}:{vh}:{x}:{y},scale={cp['dw']}:{cp['dh']}:flags=lanczos,pad={PW}:{Hp}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1[{out}];"
+
 def people_vf(src, out, pl, a, b):
     """panoul cu oameni: eticheta `src` (sursa, deja taiata in timp) -> `out` 1080x960"""
     def X(c):
@@ -87,7 +123,10 @@ def chain(i, sb, lab, w, h, cw, X, S):
     mode, par = sb['mode']
     if mode == 'panel':
         s = tr + f"null[{lab}x];"
-        if par['kind'] == 'react':
+        if par['kind'] == 'react' and par.get('cp'):
+            cp = par['cp']; s += f"[{lab}x]split=2[{lab}y][{lab}z];" + cam_vf(f'{lab}y', f'{lab}p', cp) + content_vf(f'{lab}z', f'{lab}s', cp, S)
+            top, bot = (f'{lab}s', f'{lab}p') if par['swap'] else (f'{lab}p', f'{lab}s')
+        elif par['kind'] == 'react':
             s += f"[{lab}x]split=2[{lab}y][{lab}z];" + people_vf(f'{lab}y', f'{lab}p', par['pl'], sb['a'], sb['b']) + screen_vf(f'{lab}z', f'{lab}s', S)
             top, bot = (f'{lab}s', f'{lab}p') if par['swap'] else (f'{lab}p', f'{lab}s')
         else:
@@ -122,11 +161,10 @@ def qc(f, D):
         if (v[0].get('width'), v[0].get('height')) != (1080, 1920): bad.append(f"rezolutie {v[0].get('width')}x{v[0].get('height')}")
         if not au: bad.append('fara audio')
         if abs(float(pr['format']['duration']) - D) > 2.0: bad.append(f"durata {float(pr['format']['duration']):.1f}s fata de {D:.1f}s asteptat")
+        r = sp.run(['ffmpeg', '-v', 'info', '-i', f, '-vf', 'scale=108:-2,blackdetect=d=1.0:pix_th=0.10', '-af', 'volumedetect', '-f', 'null', '-'], capture_output=True, text=True).stderr   # o singura decodare: sunet + cadre negre
         if au:
-            r = sp.run(['ffmpeg', '-v', 'info', '-i', f, '-vn', '-af', 'volumedetect', '-f', 'null', '-'], capture_output=True, text=True).stderr
             m = re.search(r'mean_volume:\s*(-?[\d.]+) dB', r)
             if m and float(m.group(1)) < -45: bad.append(f'audio aproape mut ({m.group(1)} dB)')
-        r = sp.run(['ffmpeg', '-v', 'info', '-i', f, '-an', '-vf', 'scale=108:-2,blackdetect=d=1.0:pix_th=0.10', '-f', 'null', '-'], capture_output=True, text=True).stderr
         bl = [float(x) for x in re.findall(r'black_duration:([\d.]+)', r)]
         if bl and max(bl) >= 1.0: warn.append(f'cadre negre {max(bl):.1f}s')
     except Exception as e: warn.append(f'qc indisponibil: {e}')
@@ -144,6 +182,9 @@ def build_clip(n, spec, src, pr, threads, quality='inalt', brolls=None, out=OUT,
     pan = None; note = []; ill_ins = []; lay = spec.get('lay') or 'auto'
     if lay in PANELS:   # „Reactie" / „Ilustratii": doua panouri fixe, fara scene
         pan = {'kind': lay, 'swap': bool(spec.get('swap')), 'pl': ppl_plan(spec.get('ppl'), w, h, spec), 'fps': fps, 'ill': []}
+        if lay == 'react' and spec.get('cam') and w / h >= 1.3:   # camera gasita (sau reglata de tine): taiere exacta
+            pan['cp'] = cam_plan(spec['cam'], spec.get('ppl'), w, h, spec); S['seam'] = pan['cp']['Hp'] if pan['swap'] else pan['cp']['Hc']; S['hookcam'] = True
+            note.append(f"camera exactă: {pan['cp']['cam'][2]}x{pan['cp']['cam'][3]} px din sursă")
         if lay == 'illus':
             sg = ill_segments(spec.get('ill') or [], ills or {}, a, b, fps)
             if not sg: pan = None; note.append('ilustrațiile lipsesc: clip randat în stilul normal')

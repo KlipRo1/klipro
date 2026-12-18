@@ -1,5 +1,5 @@
 # KLIPRO v3 — document de predare (pentru un chat nou)
-**Versiune:** 2026-12-15 (klipro32). Încarcă acest fișier + zip-ul și spune: „Citește KLIPRO_HANDOFF.md și continuă proiectul de aici.”
+**Versiune:** 2026-12-18 (klipro33). Încarcă acest fișier + zip-ul și spune: „Citește KLIPRO_HANDOFF.md și continuă proiectul de aici.”
 
 ## 1. Utilizatorul
 Român, scrie informal, iPhone 12 + laptop foarte slab (nimic greu local). Vrea răspunsuri scurte în română, pași clari de instalare, cost zero, fără emoji/SFX/„AI slop”, doar 1080p, fără cookies YouTube (doar rezervă). Face clipping pentru campanii cu reguli. Decide detaliile mărunte singur (anunță pe scurt ce a ales). Nu lăsa tokenul/cheile să ajungă în chat. Testează înainte să livrezi și spune ce n-ai putut verifica.
@@ -60,3 +60,13 @@ TODO: randare pe iPhone, polling prin webhook nu exista (ramane polling).
 - Fisiere schimbate: illus.py (nou), vision.py, render.py, subs.py (`hooktop`), pipeline.py, clip.yml, js/github.js, js/editor.js, js/app.js, index.html, app.css, sw.js (cache klipro32).
 **Testat in sandbox:** randare react/illus (1 si 2 oameni, swap, fara blur, ilustratii lipsa), generare completa cu `lay=illus` (2 clipuri, imagini in fundal, unitati publicate in git local), job `illus`, job `render` cu descarcare de ilustratii, vision.people pe date sintetice, UI Playwright (selector, editor, tab Stil, preview react/illus).
 **NETESTAT:** FLUX real pe cheia ta (format documentat, nu apelat), Pollinations real, fete reale in `people()` (YuNet/YOLOX nu s-au putut incarca in sandbox), calitatea desenelor/scenelor AI, cat consuma creditele gratuite NVIDIA, iPhone real.
+
+
+## klipro33 (camera exacta + subtitrari animate)
+**Reactie cu camera exacta** (`lay=react`): `vision.find_cam` cauta camera (facecam) ca dreptunghi STATIC: marginile persistente (muchii tari in >=75% din ~10 cadre la 960 px latime) pornind de la fata stabila `ppl[0]`; alege dreptunghiul cu marginile cele mai continue (min 2 laturi reale, restul pot fi marginea cadrului), coboara 2-4 px peste un cadru decorativ si lasa 2 px in interior. Rezultat in `prep.json` -> `cam {x,y,w,h,conf}` (relativ la sursa) sau `null` (atunci Reactie taie dupa fata, ca inainte).
+Geometrie: `render.cam_plan` (oglindita in `camPlan` din editor.js, verificat identic pe 80 de cazuri): camera sus, taiata EXACT pe dreptunghi (inaltimea panoului = aspectul camerei, intre 30% si 44% din 1920, sau `ch`); ecranul jos = `Hp = 1920 - Hc`, fereastra aleasa cu `cz` (0 = tot cadrul pe blur, 1 = umple panoul; implicit 0.7) si `sx` (implicit putin spre partea fara camera). Camera marita >1.5x primeste `hqdn3d` inainte si `unsharp` dupa. Cusatura subtitrarilor e la `S['seam']` (nu mereu 960); hook-ul sta sus (`hookcam`).
+Spec nou (editor -> render): `cam` (suprascriere manuala), `ch`, `cz`, `sx`, `pz` (zoom pe camera 1-3). Editor, tab Stil la Reactie: previzualizare cu chenar rosu, 3 slidere pentru camera, inaltime, zoom camera, zoom/pozitie ecran, buton „Revino la camera automata”, „Incadreaza camera manual” cand nu e gasita.
+**Subtitrari noi** (subs.py + editor.js): `sare` (alb, cuvantul activ rosu cu pop, apar pe rand), `tremur`, `luminos`, `invers`, `aluneca`; `evid` are acum text negru pe culori deschise, alb pe culori inchise. 8 sabloane noi la sfarsitul listei TPL (Alb·Roșu Pop, Roșu Box, Invers, Tremur, Strălucire, Alunecă, Cuvânt alb, Cuvânt roșu), animatii CSS in previzualizare (`kpop`, `ksh`, `kfade`).
+Alte: QC dintr-o singura decodare (sunet + cadre negre), master mai curat (crf 22, maxrate 7M) ca sursa pentru randarile din editor, sw cache `klipro33`.
+**Testat in sandbox:** find_cam pe video sintetic cu camera (eroare cativa px, fara urme de joc), randare react (camera, swap, cz=1 exact, ch, zoom, fara camera = vechiul mod), toate stilurile noi de subtitrari (ASS), paritate camPlan JS/Python, UI Playwright (sabloane, editor cu tab Stil si slidere).
+**NETESTAT:** find_cam pe filmari reale de streameri (fata s-a dat manual in test: YuNet nu s-a putut descarca in sandbox), timpi pe GitHub, calitatea camerei marite de la 1080p, iPhone real.

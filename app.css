@@ -168,3 +168,8 @@ button{transition:transform .12s,opacity .15s,background .2s}button:active{trans
 .lcd.on:after{content:'✓';position:absolute;top:5px;right:5px;width:20px;height:20px;border-radius:50%;background:var(--r);font-size:12px;line-height:20px;color:#fff}
 .ilb{display:flex;flex-direction:column;gap:8px;background:#17171a;border:1.5px solid #2a2a30;border-radius:14px;padding:12px;margin:10px 0}.ilb button{background:var(--r);color:#fff}.ilb button:disabled{background:var(--card2);color:var(--mut)}
 #pn .lcd{width:88px}
+/* animatii subtitrari (previzualizare in editor) */
+@keyframes kpop{0%{transform:scale(.5)}55%{transform:scale(1.28)}100%{transform:scale(1)}}.kpop{animation:kpop .17s ease-out}
+@keyframes ksh{0%{transform:rotate(0)}25%{transform:rotate(2.5deg)}50%{transform:rotate(-2.5deg)}75%{transform:rotate(1.5deg)}100%{transform:rotate(0)}}.ksh{animation:ksh .21s linear}
+@keyframes kfade{0%{opacity:0;transform:scale(.88);filter:blur(3px);color:var(--c)}30%{opacity:1;transform:scale(1);filter:none;color:var(--c)}100%{color:#fff}}.kfade{animation:kfade .42s ease-out forwards}
+.camv{width:100%;display:block;border-radius:10px;background:#000;margin:6px 0 10px}

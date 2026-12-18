@@ -53,7 +53,7 @@ def prepare_clip(idea, words, out, pid, seg):
     if not os.path.exists(f'{seg}.mp4'): dl_segment(s0, e0, seg)
     w, h, fps, dur = probe(f'{seg}.mp4'); cw = min(w, int(h * 9 / 16) // 2 * 2); ph = min(540, h) // 2 * 2
     r = sp.run(['ffmpeg', '-y', '-v', 'error', '-i', f'{seg}.mp4', '-filter_complex', f'[0:v]split=2[a][b];[b]scale=-2:{ph}[p]',
-                '-map', '[a]', '-map', '0:a?', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '24', '-maxrate', '5M', '-bufsize', '10M', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', f'{out}/master.mp4',
+                '-map', '[a]', '-map', '0:a?', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', '-maxrate', '7M', '-bufsize', '14M', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', f'{out}/master.mp4',
                 '-map', '[p]', '-map', '0:a?', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '29', '-g', '15', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '80k', '-movflags', '+faststart', f'{out}/proxy.mp4'], capture_output=True, text=True)
     if r.returncode: raise Fatal('render', 'master/proxy: ' + r.stderr[-200:])
     if not MODELS[0]: vision.load_models(); MODELS[0] = True
@@ -65,6 +65,7 @@ def prepare_clip(idea, words, out, pid, seg):
     ed.append(b0); ed2 = []
     for x, y in zip(ed, ed[1:]): ed2 += [x] + [z for z in vision.runs(smp, a0, x, y) if z - x >= 0.6 and y - z >= 0.6]
     ed = ed2 + [b0]; scenes = []; lay = J.get('lay', 'auto'); ppl = vision.people(smp, a0, w, h); fa_g = fa_of(smp)
+    T_c = time.time(); cam = vision.find_cam(f, dur, w, h, ppl); print('camera exactă:', cam if cam else 'negăsită (stilul Reacție taie după față)', f'[{time.time() - T_c:.1f}s]', flush=True)
     for x, y in zip(ed, ed[1:]):
         S_ = [smp[j] for j in range(len(smp)) if x <= a0 + j / 3 < y]; md = vision.decide(S_, w, h, cw, layout)
         mode = {'one': 'crop', 'wide': 'wide', 'two': 'split'}.get(md[0], 'crop')
@@ -96,7 +97,7 @@ def prepare_clip(idea, words, out, pid, seg):
     print(f'stil clip: {lay} | oameni stabili: {len(ppl)}', flush=True)
     br = [{'at': round(b['at'] - s0, 1), 'q': b['q'], 'c': pexels(b['q'])} for b in idea.get('broll', [])]
     wl = [[x[0], round(x[1] - s0, 2), round(x[2] - s0, 2)] for x in words if idea['start'] - 8 <= x[1] <= idea['end'] + 8 and x[1] - s0 < dur + 1]
-    prep = {'v': 2, 'pid': pid, 'aid': JOB, 'idea': idea, 'w': w, 'h': h, 'fps': fps, 'dur': round(dur, 2), 't0': round(s0, 2), 'cw': cw, 'a': round(idea['start'] - s0, 2), 'b': round(idea['end'] - s0, 2), 'words': wl, 'scenes': scenes, 'broll': br, 'src_h': h, 'lay': lay, 'ppl': ppl, 'fa': fa_g}
+    prep = {'v': 2, 'pid': pid, 'aid': JOB, 'idea': idea, 'w': w, 'h': h, 'fps': fps, 'dur': round(dur, 2), 't0': round(s0, 2), 'cw': cw, 'a': round(idea['start'] - s0, 2), 'b': round(idea['end'] - s0, 2), 'words': wl, 'scenes': scenes, 'broll': br, 'src_h': h, 'lay': lay, 'ppl': ppl, 'fa': fa_g, 'cam': cam}
     st = {**R.BASE, **(J.get('style') or {}), 'hook': bool(J.get('hook', True)), 'subs': bool(J.get('subs', True)), 'blur': bool(J.get('blur', True)), 'kw': bool(J.get('kw', True)), 'fx': bool(J.get('fx', True))}
     prep['spec'] = {'hook': idea['hooks'][0], 'style': st, 'lay': lay, 'swap': bool(J.get('swap')), 'pz': 1, 'ist': J.get('ist', 'toon')}   # exact ce s-a randat; editorul porneste de aici
     json.dump(prep, open(out + '/prep.json', 'w'), ensure_ascii=False); unit(out, pid, 'prep')
@@ -104,7 +105,7 @@ def prepare_clip(idea, words, out, pid, seg):
 def spec_of(prep):
     i = prep['idea']
     return {'a': prep['a'], 'b': prep['b'], 'scenes': prep['scenes'], 'words': prep['words'], 'hook': prep['spec']['hook'], 'keys': i.get('keys', []), 'style': prep['spec']['style'], 'broll': [],
-            'lay': prep['spec'].get('lay', 'auto'), 'swap': prep['spec'].get('swap', False), 'pz': prep['spec'].get('pz', 1), 'ppl': prep.get('ppl') or [], 'ill': []}
+            'lay': prep['spec'].get('lay', 'auto'), 'swap': prep['spec'].get('swap', False), 'pz': prep['spec'].get('pz', 1), 'ppl': prep.get('ppl') or [], 'ill': [], 'cam': prep.get('cam')}
 
 # ======================= GENERATE =======================
 def generate():

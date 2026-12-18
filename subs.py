@@ -18,6 +18,7 @@ CAPS = {
     'clasic': dict(sz=64, mw=3, up=1), 'colorat': dict(sz=64, mw=3, up=1), 'neon': dict(sz=64, mw=3, up=1),
     'cutie': dict(sz=60, mw=3, up=1), 'simplu': dict(sz=62, mw=1, up=0), 'fara': dict(sz=62, mw=3, up=0),
     'sublin': dict(sz=62, mw=3, up=1), 'fantoma': dict(sz=62, mw=3, up=1), 'creste': dict(sz=62, mw=3, up=1), 'umbra': dict(sz=62, mw=3, up=1),
+    'sare': dict(sz=66, mw=3, up=1), 'tremur': dict(sz=66, mw=3, up=1), 'luminos': dict(sz=64, mw=3, up=1), 'invers': dict(sz=66, mw=3, up=1), 'aluneca': dict(sz=64, mw=3, up=1),
 }
 CAPN = {'hormozi': 'evid', 'pop': 'word', 'minimal': 'simplu'}
 def bgr(h, dflt='FFE600'):
@@ -47,6 +48,7 @@ def hdr(st, S):
     if n == 'simplu': ol, sh = 0, 3
     elif n == 'cutie': bs, ol, oc = 3, 14, '&H00000000&'
     elif n == 'neon': ol, oc = 2, c
+    elif n == 'invers': ol, oc = 9, c
     elif n == 'word': pr = c
     elif n == 'colorat': pr = c
     hd = S.get('hookd', 'cutie'); hf = FONTS.get(S.get('font'), FONTS['impl'])
@@ -65,13 +67,17 @@ def ass(c, CW, d, splits, S):
     tx = lambda x: x.upper() if st['maj'] else x
     kwon = bool(S.get('kw', True)) and fx and n in ('evid', 'clasic', 'cutie')
     kc = lambda x: ('{\\c' + col + '}' + tx(x) + '{\\r}') if (kwon and x.lower().strip('.,!?;:"') in ks) else tx(x)
-    dy = st['dy']; Y0 = 960 - dy
-    pt = lambda ts: '{\\an5\\pos(540,960)}' if any(a <= ts < b for a, b in splits) else ('{\\an5\\pos(540,%d)}' % Y0 if (S.get('pos') == 'mijloc' and dy) else '')
+    dy = st['dy']; Y0 = 960 - dy; SY = int(S.get('seam') or 960)   # SY = unde e cusatura intre panouri (Reactie cu camera: nu e mereu la mijloc)
+    pt = lambda ts: ('{\\an5\\pos(540,%d)}' % SY) if any(a <= ts < b for a, b in splits) else ('{\\an5\\pos(540,%d)}' % Y0 if (S.get('pos') == 'mijloc' and dy) else '')
     POP = '\\fscx118\\fscy118\\t(0,140,\\fscx100\\fscy100)' if st['pop'] else ''
+    SPOP = '\\fscx50\\fscy50\\t(0,90,\\fscx128\\fscy128)\\t(90,170,\\fscx100\\fscy100)' if st['pop'] else ''
+    hx = re.sub(r'[^0-9a-fA-F]', '', str(S.get('color') or ''))[:6]; lum = (0.299 * int(hx[0:2], 16) + 0.587 * int(hx[2:4], 16) + 0.114 * int(hx[4:6], 16)) if len(hx) == 6 else 0
+    TXC = '&H000000&' if lum > 150 else '&HFFFFFF&'   # text pe cutia „evidentiat": negru pe culori deschise, alb pe culori inchise
     WPOP = '\\fscx80\\fscy80\\t(0,110,\\fscx108\\fscy108)\\t(110,200,\\fscx100\\fscy100)' if st['pop'] else ''
     if S.get('hook', True) and c.get('hook'):
         h = c['hook'].upper(); hd = S.get('hookd', 'cutie'); a = '{\\fad(120,300)\\move(540,345,540,300,0,260)\\fscx55\\fscy55\\t(0,200,\\fscx112\\fscy112)\\t(200,360,\\fscx100\\fscy100)}'
-        if not S.get('hooktop') and any(p_ <= 0.2 < q_ for p_, q_ in splits): a = '{\\an2\\pos(540,900)\\fad(120,300)\\fscx55\\fscy55\\t(0,200,\\fscx112\\fscy112)\\t(200,360,\\fscx100\\fscy100)}'  # split: hook deasupra cusaturii, nu peste fata de sus
+        if S.get('hookcam'): a = '{\\an8\\pos(540,60)\\fad(120,300)\\fscx55\\fscy55\\t(0,200,\\fscx112\\fscy112)\\t(200,360,\\fscx100\\fscy100)}'   # sus, deasupra camerei: nu acopera fata
+        elif not S.get('hooktop') and any(p_ <= 0.2 < q_ for p_, q_ in splits): a = '{\\an2\\pos(540,900)\\fad(120,300)\\fscx55\\fscy55\\t(0,200,\\fscx112\\fscy112)\\t(200,360,\\fscx100\\fscy100)}'  # split: hook deasupra cusaturii, nu peste fata de sus
         if hd == 'neon': s += f"Dialogue: 0,{tm(0)},{tm(3.4)},G,,0,0,0,,{a[:-1]}\\1a&HFF&\\3c{col}\\bord10\\blur10}}{h}\n"
         s += f"Dialogue: 1,{tm(0)},{tm(3.4)},{'H' if hd == 'cutie' else 'G'},,0,0,0,,{a}{h}\n"
     if fx: s += f"Dialogue: 2,{tm(0)},{tm(d)},S,,0,0,0,,{{\\an7\\pos(0,1906)\\bord0\\shad0\\1c&H002E1DE1&\\fscx1\\p1\\t(0,{int(d * 1000)},\\fscx100)}}m 0 0 l 1080 0 l 1080 8 l 0 8\n"
@@ -88,13 +94,22 @@ def ass(c, CW, d, splits, S):
             plain = ' '.join(kc(x[0]) for x in G)
             if n == 'karaoke': t = ' '.join(('{\\c' + col + POP + '}' + tx(x[0]) + '{\\r}') if j == k else tx(x[0]) for j, x in enumerate(G))
             elif n == 'evid':
-                s += f"Dialogue: 0,{head},B,,0,0,0,,{pt(w[1])}" + ' '.join(('{\\alpha&H00&}' if j == k else '{\\alpha&HFF&}') + tx(x[0]) for j, x in enumerate(G)) + '\n'
+                s += f"Dialogue: 0,{head},B,,0,0,0,,{pt(w[1])}" + ' '.join(('{\\alpha&H00&\\1c' + TXC + '}' if j == k else '{\\alpha&HFF&}') + tx(x[0]) for j, x in enumerate(G)) + '\n'
                 t = plain
             elif n == 'neon':
                 s += f"Dialogue: 0,{head},S,,0,0,0,,{pt(w[1])}{{\\1a&HFF&\\3c{col}\\bord10\\blur10}}{plain}\n"; t = plain
             elif n == 'sublin': t = ' '.join(('{\\c' + col + '\\u1' + POP + '}' + tx(x[0]) + '{\\r}') if j == k else tx(x[0]) for j, x in enumerate(G))
             elif n == 'fantoma': t = ' '.join(('{\\alpha&H00&}' if j == k else '{\\alpha&H99&}') + tx(x[0]) for j, x in enumerate(G))
             elif n == 'creste': t = ' '.join((('{\\alpha&H00&\\c' + (col if j == k else '&HFFFFFF&') + '}') if j <= k else '{\\alpha&HFF&}') + tx(x[0]) for j, x in enumerate(G))
+            elif n == 'sare': t = ' '.join((('{\\alpha&H00&\\1c' + col + (SPOP if k == j else '') + '}') if j == k else ('{\\alpha&H00&\\1c&HFFFFFF&}' if j < k else '{\\alpha&HFF&}')) + tx(x[0]) for j, x in enumerate(G))
+            elif n == 'tremur':
+                sh_ = '{\\frz0\\t(0,50,\\frz2.5)\\t(50,110,\\frz-2.5)\\t(110,160,\\frz1.5)\\t(160,210,\\frz0)}' if st['pop'] else ''
+                t = sh_ + ' '.join(('{\\1c' + col + '\\fscx112\\fscy112}' if j == k else '{\\1c&HFFFFFF&\\fscx100\\fscy100}') + tx(x[0]) for j, x in enumerate(G))
+            elif n == 'luminos':
+                s += f"Dialogue: 0,{head},S,,0,0,0,,{pt(w[1])}{{\\1a&HFF&\\3c{col}\\bord12\\blur14" + ('\\t(0,200,\\blur8)' if st['pop'] else '') + f"}}{plain}\n"
+                t = ' '.join(('{\\1c&HFFFFFF&' + POP + '}') + tx(x[0]) if j == k else '{\\1c&HFFFFFF&}' + tx(x[0]) for j, x in enumerate(G))
+            elif n == 'invers': t = ' '.join(('{\\1c' + col + '\\3c&HFFFFFF&' + POP + '}') + tx(x[0]) + '{\\r}' if j == k else tx(x[0]) for j, x in enumerate(G))
+            elif n == 'aluneca': t = ' '.join((('{\\alpha&HFF&\\1c' + col + '\\blur5\\fscx88\\fscy88\\t(0,130,\\alpha&H00&\\blur0\\fscx100\\fscy100)\\t(130,420,\\1c&HFFFFFF&)}') if j == k else ('{\\alpha&H00&\\1c&HFFFFFF&}' if j < k else '{\\alpha&HFF&}')) + tx(x[0]) for j, x in enumerate(G))
             elif n == 'clasic': t = plain
             else: t = plain
             s += f"Dialogue: 1,{head},S,,0,0,0,,{pt(w[1])}{t}\n"

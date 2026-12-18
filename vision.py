@@ -170,3 +170,74 @@ def load_models():
         PNET = cv2.dnn.readNetFromONNX('yolox_nano.onnx')
     except Exception as e: PNET = None; print('detector de oameni indisponibil:', e)
     print('detectoare: fete =', 'YuNet' if YU else 'Haar', '| oameni =', 'da' if PNET is not None else 'nu', flush=True)
+
+# ---------------- facecam: dreptunghiul EXACT al camerei (overlay static peste joc) ----------------
+def _runs_peaks(fr, lo, hi, thr, seed, k=8):
+    """pozitiile (in [lo,hi)) cu fractie >= thr, grupate (o margine groasa = o singura candidata); cele mai bune k + cele mai apropiate 4 de fata"""
+    grp = []; i = lo
+    while i < hi:
+        if fr[i] >= thr:
+            j = i; best = i
+            while j + 1 < hi and fr[j + 1] >= thr - 0.1: j += 1; best = j if fr[j] > fr[best] else best
+            grp.append((float(fr[best]), best)); i = j + 1
+        else: i += 1
+    top = [p for _, p in sorted(grp, reverse=True)[:k]]; near = [p for _, p in sorted(grp, key=lambda g: abs(g[1] - seed))[:4]]
+    return list(dict.fromkeys(top + near))
+def find_cam(f, dur, w, h, ppl):
+    """Gaseste camera (facecam) ca dreptunghi static: marginile ei raman la fel in tot clipul, jocul din jur se schimba.
+    Pornim de la fata stabila (ppl[0]) si cautam in 4 directii liniile statice lungi; alegem dreptunghiul cu marginile cele mai continue.
+    -> {x, y, w, h, conf} relativ la (w, h) sau None (atunci se foloseste taierea dupa fata)"""
+    if not ppl or w / h < 1.3 or dur < 4: return None
+    try:
+        sw = 960; sh = int(h * sw / w) // 2 * 2; n = 10; step = max(1.5, (dur - 1) / (n + 1))
+        raw = sp.run(['ffmpeg', '-v', 'error', '-ss', '0.5', '-i', f, '-vf', f'fps=1/{step:.3f},scale={sw}:{sh}:flags=area,format=gray', '-frames:v', str(n), '-f', 'rawvideo', '-'], capture_output=True, timeout=240).stdout
+        fs = sw * sh; N = len(raw) // fs
+        if N < 5: return None
+        Fr = np.frombuffer(raw, np.uint8, N * fs).reshape(N, sh, sw)
+        gx = np.empty((N, sh, sw), np.float32); gy = np.empty_like(gx)
+        for i in range(N):
+            b = cv2.GaussianBlur(Fr[i], (3, 3), 0); gx[i] = np.abs(cv2.Sobel(b, cv2.CV_32F, 1, 0, ksize=3)); gy[i] = np.abs(cv2.Sobel(b, cv2.CV_32F, 0, 1, ksize=3))
+        k = max(1, N // 4); Ex = np.partition(gx, k, axis=0)[k]; Ey = np.partition(gy, k, axis=0)[k]; del gx, gy   # muchie PERSISTENTA: tare in >=75% din cadre
+        Bx = cv2.dilate((Ex > 28).astype(np.uint8), np.ones((1, 3), np.uint8)).astype(np.float32); By = cv2.dilate((Ey > 28).astype(np.uint8), np.ones((3, 1), np.uint8)).astype(np.float32)
+        p = ppl[0]; fx = p['cx'] * sw; fy = p['cy'] * sh; fw = max(8.0, p['fw'] * sw); fh = max(8.0, p['fh'] * sh)
+        ya, yb = int(max(0, fy - 0.75 * fh)), int(min(sh, fy + 0.75 * fh)); xa, xb = int(max(0, fx - 0.75 * fw)), int(min(sw, fx + 0.75 * fw))
+        if yb - ya < 4 or xb - xa < 4: return None
+        colp = Bx[ya:yb].mean(0); rowp = By[:, xa:xb].mean(1)
+        L = _runs_peaks(colp, 2, int(fx - 0.6 * fw), 0.55, fx) + [0]; Rr = _runs_peaks(colp, int(fx + 0.6 * fw), sw - 2, 0.55, fx) + [sw]
+        T = _runs_peaks(rowp, 2, int(fy - 0.6 * fh), 0.55, fy) + [0]; Bt = _runs_peaks(rowp, int(fy + 0.6 * fh), sh - 2, 0.55, fy) + [sh]
+        def fl(x, y0, y1): return float(Bx[y0:y1, min(sw - 1, x)].mean()) if y1 > y0 else 0.0
+        def fh_(y, x0, x1): return float(By[min(sh - 1, y), x0:x1].mean()) if x1 > x0 else 0.0
+        best = None
+        for x0 in L:
+            for x1 in Rr:
+                bw = x1 - x0
+                if not (0.10 * sw <= bw <= 0.62 * sw) or not (fw / bw >= 0.10 and fw / bw <= 0.75): continue
+                for y0 in T:
+                    for y1 in Bt:
+                        bh = y1 - y0
+                        if not (0.10 * sh <= bh <= 0.75 * sh) or not (0.55 <= bw / bh <= 2.6): continue
+                        if not (x0 < fx - fw / 2 and fx + fw / 2 < x1 and y0 < fy - fh / 2 and fy + fh / 2 < y1): continue
+                        s = []
+                        if x0 > 1: s.append(fl(x0, y0, y1))
+                        if x1 < sw - 1: s.append(fl(x1, y0, y1))
+                        if y0 > 1: s.append(fh_(y0, x0, x1))
+                        if y1 < sh - 1: s.append(fh_(y1, x0, x1))
+                        if len(s) < 2 or min(s) < 0.4: continue
+                        sc = float(np.mean(s)) + 0.12 * min(0.4, bw * bh / (sw * sh)) - 0.06 * abs((fx - (x0 + x1) / 2) / bw)
+                        if best is None or sc > best[0]: best = (sc, x0, y0, x1, y1, float(np.mean(s)))
+        if best is None or best[5] < 0.6: return None
+        _, x0, y0, x1, y1, cf = best
+        def inn(pos, prof, d, lim):   # cadru decorativ gros: coboram la linia cea mai din interior (max 6 px)
+            for dd in range(4, 1, -1):
+                q = pos + d * dd
+                if 0 <= q < lim and prof(q) >= 0.85: return q
+            return pos
+        if x0 > 1: x0 = inn(x0, lambda q: fl(q, y0, y1), 1, sw)
+        if x1 < sw - 1: x1 = inn(x1, lambda q: fl(q, y0, y1), -1, sw)
+        if y0 > 1: y0 = inn(y0, lambda q: fh_(q, x0, x1), 1, sh)
+        if y1 < sh - 1: y1 = inn(y1, lambda q: fh_(q, x0, x1), -1, sh)
+        m = 2   # 2 px (la 960) in interior: nicio urma de joc la margine
+        x0 = x0 + (m if x0 > 1 else 0); x1 = x1 - (m if x1 < sw - 1 else 0); y0 = y0 + (m if y0 > 1 else 0); y1 = y1 - (m if y1 < sh - 1 else 0)
+        return {'x': round(x0 / sw, 4), 'y': round(y0 / sh, 4), 'w': round((x1 - x0) / sw, 4), 'h': round((y1 - y0) / sh, 4), 'conf': round(cf, 2)}
+    except Exception as e:
+        print('find_cam esuat:', repr(e)[:120], flush=True); return None
