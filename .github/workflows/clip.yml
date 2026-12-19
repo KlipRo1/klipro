@@ -46,9 +46,9 @@ jobs:
           T0=$(date +%s)
           ( sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ffmpeg fontconfig fonts-dejavu-core fonts-montserrat; rc=$?; echo "apt: $(( $(date +%s) - T0 ))s"; exit $rc ) > /tmp/apt.log 2>&1 &
           PA=$!
-          ( if [ "$MODE" = render ] || [ "$MODE" = illus ]; then pip install -q requests opencv-python-headless==4.10.0.84 numpy; else pip install -q -U "yt-dlp[default]" bgutil-ytdlp-pot-provider requests opencv-python-headless==4.10.0.84 numpy; fi; rc=$?; echo "pip: $(( $(date +%s) - T0 ))s"; exit $rc ) > /tmp/pip.log 2>&1 &
+          ( if [ "$MODE" = render ]; then pip install -q requests opencv-python-headless==4.10.0.84 numpy; else pip install -q -U "yt-dlp[default]" bgutil-ytdlp-pot-provider requests opencv-python-headless==4.10.0.84 numpy; fi; rc=$?; echo "pip: $(( $(date +%s) - T0 ))s"; exit $rc ) > /tmp/pip.log 2>&1 &
           PP=$!
-          ( if [ "$MODE" != render ] && [ "$MODE" != illus ]; then docker pull -q brainicism/bgutil-ytdlp-pot-provider >/dev/null && docker run -d --init -p 4416:4416 brainicism/bgutil-ytdlp-pot-provider >/dev/null; fi; echo "docker: $(( $(date +%s) - T0 ))s" ) > /tmp/bg.log 2>&1 &
+          ( if [ "$MODE" != render ]; then docker pull -q brainicism/bgutil-ytdlp-pot-provider >/dev/null && docker run -d --init -p 4416:4416 brainicism/bgutil-ytdlp-pot-provider >/dev/null; fi; echo "docker: $(( $(date +%s) - T0 ))s" ) > /tmp/bg.log 2>&1 &
           PD=$!
           wait $PA || { cat /tmp/apt.log; exit 1; }
           wait $PP || { cat /tmp/pip.log; exit 1; }
