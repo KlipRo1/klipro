@@ -1,6 +1,6 @@
 # KLIPRO - randare: un clip = un singur ffmpeg (taiere + cadrare + subtitrari + B-roll + loudnorm), QC, miniatura.
 # Folosit de `generate` (clipuri automate) si de `render` (clipul din editor).
-import os, re, json, time, numpy as np, subprocess as sp
+import os, re, json, time, cv2, numpy as np, subprocess as sp
 from common import OW, OH, OUT, Fatal
 from vision import two_crops, xf2, xexpr
 from subs import ass
@@ -10,11 +10,11 @@ QUAL = {  # calitate: toate 1080x1920; difera doar compresia si viteza
     'inalt': ['-preset', 'veryfast', '-crf', '19', '-maxrate', '9M', '-bufsize', '18M'],
     'maxim': ['-preset', 'fast', '-crf', '17', '-maxrate', '12M', '-bufsize', '24M'],
 }
-BASE = {'blur': True, 'fx': True, 'subs': True, 'hook': True, 'kw': True, 'olw': 'norm', 'olc': '#000000', 'dy': 0, 'pop': True}
+BASE = {'blur': True, 'fx': True, 'subs': True, 'hook': True}
 
-# ---------------- stiluri cu panouri: „Reactie" (om + ecran) si „Ilustratii" (desen + oameni). Doua panouri 1080x960, fixe tot clipul ----------------
+# ---------------- stilul „Reactie": camera (omul) + continutul aratat, fara benzi negre; cand omul vorbeste (continutul sta pe loc) = ecran plin pe el, cu pop-out ----------------
 PW, PH = OW, OH // 2
-PANELS = ('react', 'illus')
+PANELS = ('react',)
 
 def ppl_plan(ppl, w, h, spec):
     """cum se taie panoul cu oameni (1080x960) din persoanele stabile ale clipului. Aceeasi matematica ca peopleRects() din js/editor.js.
@@ -37,26 +37,70 @@ def ppl_plan(ppl, w, h, spec):
     return {'kind': 'one', 'crops': [crop(P_[0], 1.125, 4.2, True)]}
 
 
-# ---------------- Reactie cu CAMERA EXACTA: camera (taiata fix pe dreptunghiul ei) sus, ecranul/jocul mare jos ----------------
+# ---------------- Reactie cu CAMERA EXACTA: camera (taiata fix pe dreptunghiul ei) sus, continutul jos, LIPITE, fara benzi negre ----------------
 CAMR = (0.30, 0.44)   # cat din inaltime poate lua camera cand inaltimea e automata
-def cam_plan(cam, ppl, w, h, spec):
+FULLU = 3.4           # cat marim maxim camera cand omul trece pe ecran plin (peste, cadrul se lasa pe fundal blur ca sa nu se strice calitatea)
+def _ev(v): return int(v) // 2 * 2
+def _cl(v, a, b): return max(a, min(b, v))
+def cam_plan(cam, cnt, ppl, w, h, spec):
     """geometria stilului Reactie cu camera detectata. Aceeasi matematica ca camPlan() din js/editor.js.
-    cam = {x,y,w,h} relativ la sursa. -> {Hc, Hp, cam:(x,y,cw,ch), win:(x,y,vw,vh), dw, dh, exact, up}"""
-    ev = lambda v: int(v) // 2 * 2; cl = lambda v, a, b: max(a, min(b, v))
+    cam = {x,y,w,h} relativ la sursa; cnt = dreptunghiul continutului (sau None = tot cadrul). -> {Hc, Hp, cam:(x,y,cw,ch), win:(x,y,vw,vh), dw, dh, exact, up, upc}"""
     bx, by, bw, bh = cam['x'] * w, cam['y'] * h, cam['w'] * w, cam['h'] * h
-    chs = spec.get('ch'); Hc = ev(OH * cl(float(chs), 0.22, 0.55)) if chs else ev(cl(PW * bh / bw, CAMR[0] * OH, CAMR[1] * OH)); Hp = OH - Hc
-    z = cl(float(spec.get('pz') or 1.0), 1.0, 3.0); ar = PW / Hc; cw0, ch0 = bw / z, bh / z
+    rx, ry, rw, rh = (cnt['x'] * w, cnt['y'] * h, cnt['w'] * w, cnt['h'] * h) if cnt else (0.0, 0.0, float(w), float(h))
+    chs = spec.get('ch')
+    if chs: Hc = _ev(OH * _cl(float(chs), 0.22, 0.55))
+    else: Hc = _ev(_cl(OH - _cl(PW * rh / rw, 0.56 * OH, 0.70 * OH), CAMR[0] * OH, CAMR[1] * OH))   # panoul de continut cat se potriveste formei continutului
+    Hp = OH - Hc
+    z = _cl(float(spec.get('pz') or 1.0), 1.0, 3.0); ar = PW / Hc; cw0, ch0 = bw / z, bh / z
     if cw0 / ch0 > ar: cw, chh = ch0 * ar, ch0
     else: cw, chh = cw0, cw0 / ar
     p = (ppl or [None])[0]; fcx = p['cx'] * w if p and bx <= p['cx'] * w <= bx + bw else bx + bw / 2; fcy = p['cy'] * h if p and by <= p['cy'] * h <= by + bh else by + bh / 2
-    cx_ = cl(fcx - cw / 2, bx, bx + bw - cw); cy_ = cl(fcy - 0.45 * chh, by, by + bh - chh)
-    cz = spec.get('cz'); cz = 0.7 if cz is None else cl(float(cz), 0.0, 1.0)
-    sx = spec.get('sx'); sx = (0.5 + (0.5 - (bx + bw / 2) / w) * 0.2) if sx is None else cl(float(sx), 0.0, 1.0)
-    fill_w = min(w, h * PW / Hp); crop_w = w + (fill_w - w) * cz; need_h = crop_w * Hp / PW; exact = need_h <= h + 1
-    vw = min(w, crop_w); vh = need_h if exact else h
-    vw, vh = ev(vw), ev(vh); r = min(PW / vw, Hp / vh); dw, dh = (PW, Hp) if exact else (ev(vw * r), ev(vh * r))
-    wx = cl(sx * w - vw / 2, 0, w - vw); wy = cl(0.5 * h - vh / 2, 0, h - vh)
-    return {'Hc': Hc, 'Hp': Hp, 'cam': (ev(cx_), ev(cy_), ev(cw), ev(chh)), 'win': (ev(wx), ev(wy), vw, vh), 'dw': dw, 'dh': dh, 'exact': exact, 'up': PW / max(2, ev(cw))}
+    cx_ = _cl(fcx - cw / 2, bx, bx + bw - cw); cy_ = _cl(fcy - 0.45 * chh, by, by + bh - chh)
+    cz = spec.get('cz'); cz = 1.0 if cz is None else _cl(float(cz), 0.0, 1.0)
+    A = PW / Hp
+    if rw / rh > A: cvh, cvw = rh, rh * A
+    else: cvw, cvh = rw, rw / A
+    vw = cvw + (rw - cvw) * (1 - cz); vh = cvh + (rh - cvh) * (1 - cz)
+    sx = spec.get('sx'); sx = 0.5 if sx is None else _cl(float(sx), 0.0, 1.0); sy = spec.get('sy'); sy = 0.5 if sy is None else _cl(float(sy), 0.0, 1.0)
+    vw, vh = _ev(vw), _ev(vh); wx = _ev(_cl(rx + (rw - vw) * sx, 0, w - vw)); wy = _ev(_cl(ry + (rh - vh) * sy, 0, h - vh))
+    exact = abs(vw / vh - A) < 0.006; r = min(PW / vw, Hp / vh); dw, dh = (PW, Hp) if exact else (_ev(vw * r), _ev(vh * r))
+    return {'Hc': Hc, 'Hp': Hp, 'cam': (_ev(cx_), _ev(cy_), _ev(cw), _ev(chh)), 'win': (wx, wy, vw, vh), 'dw': dw, 'dh': dh, 'exact': exact, 'up': PW / max(2, _ev(cw)), 'upc': PW / max(2, vw)}
+
+def full_plan(cam, ppl, w, h):
+    """omul de la camera pe ecran plin: taiem DOAR din dreptunghiul camerei (nu intra jocul/continutul). Aceeasi matematica ca fullPlan() din js/editor.js.
+    -> {x, y, cw, ch, Hf, cover, up}: crop (x,y,cw,ch) din sursa, scalat la 1080 x Hf (Hf = 1920 = ecran plin; mai mic = banda pe fundal blur)"""
+    bx, by, bw, bh = cam['x'] * w, cam['y'] * h, cam['w'] * w, cam['h'] * h; i_ = 0.012 * bh; bx += i_; by += i_; bw -= 2 * i_; bh -= 2 * i_   # 1,2% in interior: nicio urma de cadru decorativ
+    p = (ppl or [None])[0]; fcx = p['cx'] * w if p and bx <= p['cx'] * w <= bx + bw else bx + bw / 2; fcy = p['cy'] * h if p and by <= p['cy'] * h <= by + bh else by + bh / 2
+    U = min(FULLU, OH / bh); cwid = PW / U
+    if cwid > bw: U = PW / bw; cwid = bw
+    Hf = _ev(bh * U)
+    if Hf >= OH - 4:   # ecran plin: taiere 9:16 in camera
+        if bh * PW / OH <= bw: cw_, ch_ = bh * PW / OH, bh
+        else: cw_, ch_ = bw, bw * OH / PW
+        x = _cl(fcx - cw_ / 2, bx, bx + bw - cw_); y = _cl(fcy - 0.42 * ch_, by, by + bh - ch_)
+        return {'x': _ev(x), 'y': _ev(y), 'cw': _ev(cw_), 'ch': _ev(ch_), 'Hf': OH, 'cover': True, 'up': OH / max(2, _ev(ch_))}
+    x = _cl(fcx - cwid / 2, bx, bx + bw - cwid)
+    return {'x': _ev(x), 'y': _ev(by), 'cw': _ev(cwid), 'ch': _ev(bh), 'Hf': Hf, 'cover': False, 'up': U}
+
+POPM = 130; POPB = 6; POPR = 28    # pop-out: margine de jos, grosimea chenarului rosu, rotunjirea colturilor
+def pop_plan(cnt, w, h):
+    """cardul cu clipul care apare jos peste omul pe ecran plin (forma = forma continutului). -> {x, y, cw, ch, win:(x,y,vw,vh)} sau None"""
+    if not cnt: return None
+    rx, ry, rw, rh = cnt['x'] * w, cnt['y'] * h, cnt['w'] * w, cnt['h'] * h; ca = rw / rh
+    if ca >= 1: CW = 900; CH = _ev(900 / ca)
+    else: CH = 640; CW = _ev(max(360, 640 * ca))
+    return {'x': (PW - CW) // 2 // 2 * 2, 'y': OH - POPM - CH, 'cw': CW, 'ch': CH, 'win': (_ev(rx), _ev(ry), _ev(rw), _ev(rh))}
+
+def pop_files(tag, pp):
+    """masca rotunjita (alpha pentru card) + baza rosie rotunjita (chenarul) ca PNG-uri, desenate anti-aliasat"""
+    def rr(wd, ht, r):
+        k = 4; m = np.zeros((ht * k, wd * k), np.uint8); R = r * k
+        cv2.rectangle(m, (R, 0), (wd * k - R - 1, ht * k - 1), 255, -1); cv2.rectangle(m, (0, R), (wd * k - 1, ht * k - R - 1), 255, -1)
+        for cx_, cy_ in ((R, R), (wd * k - R - 1, R), (R, ht * k - R - 1), (wd * k - R - 1, ht * k - R - 1)): cv2.circle(m, (cx_, cy_), R, 255, -1)
+        return cv2.resize(m, (wd, ht), interpolation=cv2.INTER_AREA)
+    CW, CH = pp['cw'], pp['ch']; mk = rr(CW, CH, POPR); cv2.imwrite(f'pm_{tag}.png', mk)
+    bs = rr(CW + 2 * POPB, CH + 2 * POPB, POPR + POPB); b4 = np.zeros((bs.shape[0], bs.shape[1], 4), np.uint8); b4[..., 2] = 225; b4[..., 1] = 29; b4[..., 0] = 46; b4[..., 3] = bs; cv2.imwrite(f'pb_{tag}.png', b4)
+    return f'pm_{tag}.png', f'pb_{tag}.png'
 
 def cam_vf(src, out, cp):
     """camera: taiere exacta + (daca e marita mult) usoara curatare de zgomot inainte de marire si claritate dupa"""
@@ -64,13 +108,20 @@ def cam_vf(src, out, cp):
     return (f"[{src}]crop={cw}:{ch}:{x}:{y}" + (',hqdn3d=1.2:1.2:5:5' if up > 1.5 else '') + f",scale={PW}:{cp['Hc']}:flags=lanczos" + (',unsharp=3:3:0.7' if up > 1.3 else '') + f",setsar=1[{out}];")
 
 def content_vf(src, out, cp, S):
-    """ecranul/jocul: fereastra aleasa din sursa, umple panoul (sau, daca nu umple, intra intreaga pe un fundal blur)"""
-    x, y, vw, vh = cp['win']; Hp = cp['Hp']
-    if cp['exact']: return f"[{src}]crop={vw}:{vh}:{x}:{y},scale={PW}:{Hp}:flags=lanczos,setsar=1[{out}];"
+    """continutul: fereastra aleasa din sursa umple panoul (fara benzi). Doar cand il largesti manual (nu mai umple) intra pe fundal blur"""
+    x, y, vw, vh = cp['win']; Hp = cp['Hp']; up = (',unsharp=3:3:0.5' if cp.get('upc', 1) > 1.3 else '')
+    if cp['exact']: return f"[{src}]crop={vw}:{vh}:{x}:{y},scale={PW}:{Hp}:flags=lanczos{up},setsar=1[{out}];"
     if S.get('blur', True):
         return (f"[{src}]crop={vw}:{vh}:{x}:{y},split=2[{out}p][{out}q];[{out}p]scale=108:{max(2, Hp // 10)}:force_original_aspect_ratio=increase,crop=108:{max(2, Hp // 10)},boxblur=6:2,scale={PW}:{Hp}:flags=bicubic[{out}g];"
                 f"[{out}q]scale={cp['dw']}:{cp['dh']}:flags=lanczos[{out}f];[{out}g][{out}f]overlay=(W-w)/2:(H-h)/2,setsar=1[{out}];")
     return f"[{src}]crop={vw}:{vh}:{x}:{y},scale={cp['dw']}:{cp['dh']}:flags=lanczos,pad={PW}:{Hp}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1[{out}];"
+
+def full_vf(src, out, fp):
+    """omul de la camera pe ecran plin (crop din camera; daca nu ajunge calitatea, banda pe fundal blur facut din aceeasi camera)"""
+    x, y, cw, ch = fp['x'], fp['y'], fp['cw'], fp['ch']; fx = (',hqdn3d=1.2:1.2:5:5' if fp['up'] > 1.5 else ''); sh = (',unsharp=3:3:0.7' if fp['up'] > 1.3 else '')
+    if fp['cover']: return f"[{src}]crop={cw}:{ch}:{x}:{y}{fx},scale={PW}:{OH}:flags=lanczos{sh},setsar=1[{out}];"
+    return (f"[{src}]crop={cw}:{ch}:{x}:{y}{fx},split=2[{out}p][{out}q];[{out}p]scale=108:192:force_original_aspect_ratio=increase,crop=108:192,boxblur=6:2,scale={PW}:{OH}:flags=bicubic[{out}g];"
+            f"[{out}q]scale={PW}:{fp['Hf']}:flags=lanczos{sh}[{out}f];[{out}g][{out}f]overlay=(W-w)/2:(H-h)/2,setsar=1[{out}];")
 
 def people_vf(src, out, pl, a, b):
     """panoul cu oameni: eticheta `src` (sursa, deja taiata in timp) -> `out` 1080x960"""
@@ -91,47 +142,37 @@ def screen_vf(src, out, S):
                 f"[{out}q]scale={PW}:{PH}:force_original_aspect_ratio=decrease:flags=lanczos[{out}f];[{out}g][{out}f]overlay=(W-w)/2:(H-h)/2,setsar=1[{out}];")
     return f"[{src}]scale={PW}:{PH}:force_original_aspect_ratio=decrease:flags=lanczos,pad={PW}:{PH}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1[{out}];"
 
-def ill_vf(lab, ill, fps):
-    """ilustratiile (intrari ffmpeg cu poze) -> o singura banda 1080x960; zoom lent, alternat (spre interior / spre exterior). `ill` = [(index_intrare, cadre)]"""
-    s = ''
-    for k, (ix, nf) in enumerate(ill):
-        z0, z1 = (1.0, 1.1) if k % 2 == 0 else (1.1, 1.0)
-        s += (f"[{ix}:v]scale=2304:2048:flags=bicubic,setsar=1,zoompan=z='{z0}+({z1 - z0:.2f})*on/{max(1, nf)}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={PW}x{PH}:fps={fps:g},"
-              f"trim=end_frame={nf},setpts=PTS-STARTPTS[{lab}g{k}];")
-    return s + ''.join(f'[{lab}g{k}]' for k in range(len(ill))) + f'concat=n={len(ill)}:v=1:a=0[{lab}i];'
-
-def ill_segments(raw, ills, a, b, fps):
-    """segmentele de ilustratii -> [(fisier, nr_cadre)] fara goluri, exact cat clipul. Segmentele fara poza sau sub 0,8 s se sar (timpul trece la cel dinainte)"""
-    s_ = sorted([x for x in raw if ills.get(x.get('f')) and (x.get('b') or b) > a + 0.2 and x['a'] < b - 0.2], key=lambda x: x['a'])
-    if not s_: return []
-    st = [a]; fl = [ills[s_[0]['f']]]
-    for x in s_[1:]:
-        t = min(b, max(a, float(x['a'])))
-        if t - st[-1] >= 0.8 and b - t >= 0.8: st.append(t); fl.append(ills[x['f']])
-    B = [round((t - a) * fps) for t in st] + [round((b - a) * fps)]
-    return [(f, max(1, B[k + 1] - B[k])) for k, f in enumerate(fl)]
-
 def norm_style(st):
-    """stilul din UI (cap, color, wpl 'auto' ...) -> stilul folosit la randare"""
-    s = {**BASE, **(st or {})}
-    s['wpl'] = 0 if str(s.get('wpl', 'auto')) in ('auto', '0', 'None', '') else int(s['wpl'])
-    return s
+    """stilul din UI -> stilul folosit la randare (subs.py il normalizeaza mai departe)"""
+    return {**BASE, **(st or {})}
 
 def chain(i, sb, lab, w, h, cw, X, S):
     """filtrele unei scene: crop (plin), wide (tot cadrul + blur) sau two (split sus/jos)"""
     tr = f"movie=seg{i}.mp4:seek_point={max(0, sb['a'] - 0.5):.3f}:streams=dv[m{lab}];[m{lab}]trim=start={sb['a']:.4f}:end={sb['b']:.4f},setpts=PTS-STARTPTS,"
     mode, par = sb['mode']
+    if mode == 'camfull':   # omul de la camera pe ecran plin; optional clipul apare jos ca pop-out (card rotunjit cu chenar rosu)
+        fp, pops, pp = par['fp'], par.get('pops') or [], par.get('pp')
+        s = tr + 'null[' + lab + 'x];'
+        if not pops: return s + full_vf(f'{lab}x', lab, fp)
+        K = len(pops); s += f"[{lab}x]split={K + 1}[{lab}y]" + ''.join(f'[{lab}z{k}]' for k in range(K)) + ';' + full_vf(f'{lab}y', f'{lab}c0', fp); cur = f'{lab}c0'
+        wx, wy, vw, vh = pp['win']
+        for k, pv in enumerate(pops):
+            p0, p1 = pv['a'], pv['b']; ys = f"{pp['y']}+if(lt(t,{p0 + 0.22:.3f}),(1-clip((t-{p0:.3f})/0.22,0,1))*46,0)"
+            s += (f"[{lab}z{k}]crop={vw}:{vh}:{wx}:{wy},scale={pp['cw']}:{pp['ch']}:flags=lanczos,format=yuva420p[{lab}k{k}];[{pv['mi']}:v]format=gray[{lab}m{k}];[{lab}k{k}][{lab}m{k}]alphamerge,"
+                  f"fade=t=in:st={p0:.3f}:d=0.18:alpha=1,fade=t=out:st={p1 - 0.15:.3f}:d=0.15:alpha=1[{lab}d{k}];"
+                  f"[{pv['bi']}:v]format=rgba,fade=t=in:st={p0:.3f}:d=0.18:alpha=1,fade=t=out:st={p1 - 0.15:.3f}:d=0.15:alpha=1[{lab}e{k}];"
+                  f"[{cur}][{lab}e{k}]overlay=x={pp['x'] - POPB}:y='{ys}-{POPB}':enable='between(t,{p0:.3f},{p1:.3f})':eof_action=pass[{lab}f{k}];"
+                  f"[{lab}f{k}][{lab}d{k}]overlay=x={pp['x']}:y='{ys}':enable='between(t,{p0:.3f},{p1:.3f})':eof_action=pass[{lab}g{k}];")
+            cur = f'{lab}g{k}'
+        return s + f'[{cur}]null[{lab}];'
     if mode == 'panel':
         s = tr + f"null[{lab}x];"
-        if par['kind'] == 'react' and par.get('cp'):
+        if par.get('cp'):
             cp = par['cp']; s += f"[{lab}x]split=2[{lab}y][{lab}z];" + cam_vf(f'{lab}y', f'{lab}p', cp) + content_vf(f'{lab}z', f'{lab}s', cp, S)
             top, bot = (f'{lab}s', f'{lab}p') if par['swap'] else (f'{lab}p', f'{lab}s')
-        elif par['kind'] == 'react':
+        else:   # camera negasita: omul (taiat dupa fata) + tot cadrul sursei
             s += f"[{lab}x]split=2[{lab}y][{lab}z];" + people_vf(f'{lab}y', f'{lab}p', par['pl'], sb['a'], sb['b']) + screen_vf(f'{lab}z', f'{lab}s', S)
             top, bot = (f'{lab}s', f'{lab}p') if par['swap'] else (f'{lab}p', f'{lab}s')
-        else:
-            s += people_vf(f'{lab}x', f'{lab}p', par['pl'], sb['a'], sb['b']) + ill_vf(lab, par['ill'], par['fps'])
-            top, bot = (f'{lab}p', f'{lab}i') if par['swap'] else (f'{lab}i', f'{lab}p')
         return s + f"[{top}][{bot}]vstack=inputs=2,setsar=1[{lab}];"
     if mode == 'two':
         c = two_crops(par, w, h)
@@ -170,8 +211,8 @@ def qc(f, D):
     except Exception as e: warn.append(f'qc indisponibil: {e}')
     return bad, warn
 
-def build_clip(n, spec, src, pr, threads, quality='inalt', brolls=None, out=OUT, ills=None):
-    """pregateste comanda ffmpeg pentru un clip. spec = {a,b,scenes,words,hook,keys,style,broll,lay,swap,pz,px,py,ppl,ill}; ills = {fisier_ilustratie: cale}; src = fisierul sursa (segment sau master);
+def build_clip(n, spec, src, pr, threads, quality='inalt', brolls=None, out=OUT):
+    """pregateste comanda ffmpeg pentru un clip. spec = {a,b,scenes,words,hook,keys,style,broll,lay,swap,pz,ch,cz,sx,sy,ppl,cam,cnt,rsegs,rs,rp}; src = fisierul sursa (segment sau master);
     pr = (w,h,fps,dur). Nu ruleaza nimic; intoarce dict-ul `bt` cu comanda. Nu foloseste variabile globale (poate rula in paralel)."""
     S = norm_style(spec.get('style')); w, h, fps, dur = pr; cw = min(w, int(h * 9 / 16) // 2 * 2)
     if os.path.lexists(f'seg{n}.mp4') and os.path.abspath(f'seg{n}.mp4') != os.path.abspath(src): os.remove(f'seg{n}.mp4')
@@ -179,18 +220,29 @@ def build_clip(n, spec, src, pr, threads, quality='inalt', brolls=None, out=OUT,
     sn = lambda t: round(t * fps) / fps
     a = sn(max(0.0, float(spec['a']))); b = sn(min(dur, float(spec['b']))); D = b - a
     if D < 3: raise RuntimeError('clip prea scurt')
-    pan = None; note = []; ill_ins = []; lay = spec.get('lay') or 'auto'
-    if lay in PANELS:   # „Reactie" / „Ilustratii": doua panouri fixe, fara scene
-        pan = {'kind': lay, 'swap': bool(spec.get('swap')), 'pl': ppl_plan(spec.get('ppl'), w, h, spec), 'fps': fps, 'ill': []}
-        if lay == 'react' and spec.get('cam') and w / h >= 1.3:   # camera gasita (sau reglata de tine): taiere exacta
-            pan['cp'] = cam_plan(spec['cam'], spec.get('ppl'), w, h, spec); S['seam'] = pan['cp']['Hp'] if pan['swap'] else pan['cp']['Hc']; S['hookcam'] = True
-            note.append(f"camera exactă: {pan['cp']['cam'][2]}x{pan['cp']['cam'][3]} px din sursă")
-        if lay == 'illus':
-            sg = ill_segments(spec.get('ill') or [], ills or {}, a, b, fps)
-            if not sg: pan = None; note.append('ilustrațiile lipsesc: clip randat în stilul normal')
-            else:
-                for k, (f_, nf) in enumerate(sg): ill_ins += ['-loop', '1', '-framerate', f'{fps:g}', '-t', f'{nf / fps + 0.3:.3f}', '-i', f_]; pan['ill'].append((k + 1, nf))
-    if pan: S['hooktop'] = True
+    pan = None; note = []; lay = 'react' if spec.get('lay') == 'react' else 'auto'; blocks = None; yov = []; ins = []; nin = 1
+    if lay == 'react':   # „Reactie": camera + continut lipite; cand omul vorbeste (continutul sta pe loc) = ecran plin pe el (+ pop-out)
+        pan = {'kind': 'react', 'swap': bool(spec.get('swap')), 'pl': ppl_plan(spec.get('ppl'), w, h, spec), 'fps': fps}
+        if spec.get('cam') and w / h >= 1.3:
+            cnt = spec.get('cnt'); cp = cam_plan(spec['cam'], cnt, spec.get('ppl'), w, h, spec); pan['cp'] = cp; S['seam'] = cp['Hp'] if pan['swap'] else cp['Hc']; S['hookcam'] = True
+            note.append(f"cameră exactă {cp['cam'][2]}x{cp['cam'][3]} px" + (f", conținut {cp['win'][2]}x{cp['win'][3]} px" if cnt else ', conținut = tot cadrul (nu l-am găsit)'))
+            rsegs = [x for x in (spec.get('rsegs') or []) if x['b'] > a + 0.05 and x['a'] < b - 0.05] if (spec.get('rs', True) and cnt) else []
+            if any(x['m'] == 'full' for x in rsegs):
+                fp = full_plan(spec['cam'], spec.get('ppl'), w, h); pp = pop_plan(cnt, w, h); rp = spec.get('rp') or 'auto'; blocks = []
+                for x in rsegs:
+                    x0 = sn(max(a, x['a'])); x1 = sn(min(b, x['b']))
+                    if x1 - x0 < 2 / fps: continue
+                    if x['m'] != 'full': blocks.append({'a': x0, 'b': x1, 'mode': ('panel', pan)}); continue
+                    pops = []
+                    for p0, p1 in ([] if rp == 'off' or not pp else (x.get('pa') if rp == 'always' else x.get('pop')) or []):
+                        p0 = max(p0, x0) - x0; p1 = min(p1, x1) - x0
+                        if p1 - p0 < 0.8: continue
+                        mf, bf = pop_files(f'{n}_{len(pops)}', pp); ins += ['-loop', '1', '-framerate', f'{fps:g}', '-t', f'{x1 - x0 + 0.5:.3f}', '-i', mf, '-loop', '1', '-framerate', f'{fps:g}', '-t', f'{x1 - x0 + 0.5:.3f}', '-i', bf]
+                        pops.append({'a': p0, 'b': p1, 'mi': nin, 'bi': nin + 1}); nin += 2; yov.append((x0 - a + p0, x0 - a + p1, pp['y'] - 90))
+                    blocks.append({'a': x0, 'b': x1, 'mode': ('camfull', {'fp': fp, 'pops': pops, 'pp': pp})})
+                if len(blocks) < 2 and blocks[0]['mode'][0] == 'panel': blocks = None
+                else: note.append(f"{sum(1 for z in blocks if z['mode'][0] == 'camfull')} treceri pe ecran plin" + (f", {len(yov)} pop-out" if yov else ''))
+    if pan: S['hooktop'] = True; S['yov'] = yov
     sc = sorted(spec.get('scenes') or [{'a': 0, 'b': dur, 'mode': 'crop'}], key=lambda s: s['a'])
     bounds = sorted({a, b, *[sn(s['a']) for s in sc if a + 0.3 < s['a'] < b - 0.3]}); subs = []; TW = {}; TXS = {}
     for x, y in (zip(bounds, bounds[1:]) if not pan else ()):
@@ -209,7 +261,7 @@ def build_clip(n, spec, src, pr, threads, quality='inalt', brolls=None, out=OUT,
             else: TXS[key] = [(t_, float(np.clip(cx * w - cw / 2, 0, w - cw))) for t_, cx in (s_.get('tr') or [])] or [(x, float(np.clip(s_.get('cx', 0.5) * w - cw / 2, 0, w - cw)))]
         subs.append({'a': x, 'b': y, 'mode': md})
         print(f'clip {n + 1}: scena [{x:.1f}-{y:.1f}s] -> {mode}', flush=True)
-    if pan: subs = [{'a': a, 'b': b, 'mode': ('panel', pan)}]
+    if pan: subs = blocks or [{'a': a, 'b': b, 'mode': ('panel', pan)}]
     if not subs: subs = [{'a': a, 'b': b, 'mode': ('one', None)}]
     def Xf(sb):
         if sb['mode'][0] == 'two': return xf2(TW, sb, w, h)
@@ -223,7 +275,7 @@ def build_clip(n, spec, src, pr, threads, quality='inalt', brolls=None, out=OUT,
     splits = [(sb['a'] - a, sb['b'] - a) for sb in subs if sb['mode'][0] in ('two', 'panel')]
     hook = (spec.get('hook') or '').strip(); S['hook'] = bool(hook) and S.get('hook', True)
     open(f'c{n}.ass', 'w').write(ass({'hook': hook, 'keys': spec.get('keys', [])}, CW, D, splits, S))
-    ins = list(ill_ins); extra = ''; nb = 0; last = 'vb0'
+    extra = ''; nb = 0; last = 'vb0'
     for k, bi in enumerate([] if pan else spec.get('broll', [])):
         ra = max(0.0, float(bi['a']) - a); rb = min(D, float(bi['b']) - a); fn = (brolls or {}).get(k)
         if rb - ra < 0.5 or not fn: continue
@@ -231,7 +283,7 @@ def build_clip(n, spec, src, pr, threads, quality='inalt', brolls=None, out=OUT,
         extra += f"[{nb}:v]fps=30,trim=duration={rb - ra:.3f},setpts=PTS-STARTPTS+{ra:.3f}/TB,scale={OW}:{OH}:force_original_aspect_ratio=increase,crop={OW}:{OH},setsar=1[bk{nb}];[{last}][bk{nb}]overlay=enable='between(t,{ra:.3f},{rb:.3f})':eof_action=pass[vb{nb}];"; last = f'vb{nb}'
     def mk(lvl):
         """lvl 0 = complet | 1 = filtre simple (fara eq/unsharp/loudnorm, 2 fire) | 2 = ca 1, dar fara scene multiple/B-roll/subtitrari arse (ultima sansa)"""
-        sbs = subs if lvl < 2 else [{'a': a, 'b': b, 'mode': subs[0]['mode'] if subs[0]['mode'][0] not in ('two', 'panel') else ('wide', None)}]
+        sbs = subs if lvl < 2 else [{'a': a, 'b': b, 'mode': subs[0]['mode'] if subs[0]['mode'][0] not in ('two', 'panel', 'camfull') else ('wide', None)}]
         fg = fgraph(n, a, b, sbs, w, h, cw, Xf, S, min(lvl, 1))
         lv = last if lvl < 2 else 'vb0'
         fg += '[vb0];' + (extra if lvl < 2 else '') + '[' + lv + ']' + (f'ass=c{n}.ass:fontsdir=fonts' if lvl < 2 else 'null') + '[vo]'

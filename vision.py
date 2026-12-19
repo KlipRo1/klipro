@@ -241,3 +241,92 @@ def find_cam(f, dur, w, h, ppl):
         return {'x': round(x0 / sw, 4), 'y': round(y0 / sh, 4), 'w': round((x1 - x0) / sw, 4), 'h': round((y1 - y0) / sh, 4), 'conf': round(cf, 2)}
     except Exception as e:
         print('find_cam esuat:', repr(e)[:120], flush=True); return None
+
+# ---------------- Reactie: continutul (reactia) si momentele cand omul de la camera vorbeste (continutul sta pe loc) ----------------
+_FOLD = str.maketrans({'ă': 'a', 'â': 'a', 'î': 'i', 'ș': 's', 'ş': 's', 'ț': 't', 'ţ': 't'})
+def fold(x): return re.sub(r'[^a-z]', '', x.lower().translate(_FOLD))
+REFW = {'uite', 'uitati', 'vezi', 'vedeti', 'asta', 'aia', 'aceea', 'acolo', 'clipul', 'clip', 'video', 'videoclipul', 'filmul', 'filmuletul', 'tipa', 'tipul', 'doamna', 'domnul', 'femeia', 'barbatul', 'zice', 'zis', 'spus', 'spune', 'zicea', 'imaginea', 'poza', 'ecranul'}
+
+def react_scan(f, w, h, cam, ppl):
+    """Scaneaza clipul (4 cadre/s, mic) si gaseste: (1) dreptunghiul continutului aratat (zona care se misca, in afara camerei) si (2) pentru fiecare moment daca continutul ruleaza sau sta pe loc.
+    -> {'rect': {x,y,w,h} relativ | None, 'fps': 4, 'play': [bool,...]} sau None daca nu se poate analiza"""
+    if w / h < 1.3: return None
+    try:
+        sw = 320; sh = int(h * sw / w) // 2 * 2; R = 4
+        raw = sp.run(['ffmpeg', '-v', 'error', '-i', f, '-vf', f'fps={R},scale={sw}:{sh}:flags=area,format=gray', '-f', 'rawvideo', '-'], capture_output=True, timeout=300).stdout
+        fs = sw * sh; N = len(raw) // fs
+        if N < 12: return None
+        Fr = np.frombuffer(raw, np.uint8, N * fs).reshape(N, sh, sw).astype(np.int16)
+        M = (np.abs(Fr[1:] - Fr[:-1]) > 12); del Fr
+        live = np.ones((sh, sw), bool)
+        if cam:   # camera exclusa (cu 2% margine): ce se misca acolo e omul, nu continutul
+            x0 = int(max(0, (cam['x'] - 0.02) * sw)); x1 = int(min(sw, (cam['x'] + cam['w'] + 0.02) * sw)); y0 = int(max(0, (cam['y'] - 0.02) * sh)); y1 = int(min(sh, (cam['y'] + cam['h'] + 0.02) * sh))
+            live[y0:y1, x0:x1] = False
+        if live.sum() < 0.2 * sw * sh: return None
+        M &= live[None]
+        c = M.reshape(len(M), -1).sum(1) / float(live.sum())     # fractia de pixeli care s-au schimbat, pe cadru
+        if np.percentile(c, 90) < 0.012: return {'rect': None, 'fps': R, 'play': [True] * (N)}
+        play = c > max(0.02, 0.2 * np.percentile(c, 90))
+        if play.sum() < 6: return {'rect': None, 'fps': R, 'play': [True] * N}
+        A = M[play].mean(0) > 0.30
+        k = max(3, int(sw * 0.07)) | 1
+        A = cv2.copyMakeBorder(A.astype(np.uint8), k, k, k, k, cv2.BORDER_CONSTANT, value=0)   # cu margine goala: inchiderea nu mai intinde continutul pana la marginea cadrului
+        A = cv2.morphologyEx(A, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (k, k)))
+        A = cv2.morphologyEx(A, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))[k:-k, k:-k]
+        n, lab, st, _ = cv2.connectedComponentsWithStats(A, connectivity=8)
+        rect = None
+        if n > 1:
+            i = 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA])); x, y, bw, bh = [int(v) for v in st[i, :4]]
+            if bw * bh >= 0.10 * sw * sh and bw >= 0.18 * sw and bh >= 0.25 * sh:
+                rect = {'x': round(x / sw, 4), 'y': round(y / sh, 4), 'w': round(bw / sw, 4), 'h': round(bh / sh, 4)}
+        if rect is None: return {'rect': None, 'fps': R, 'play': [True] * N}
+        x0 = int(rect['x'] * sw); y0 = int(rect['y'] * sh); x1 = x0 + max(1, int(rect['w'] * sw)); y1 = y0 + max(1, int(rect['h'] * sh))
+        pf = M[:, y0:y1, x0:x1].reshape(len(M), -1).mean(1); base = np.percentile(pf, 85); thr = max(0.004, 0.18 * base)
+        pl = pf >= thr
+        pl = np.array([np.median(pl[max(0, i - 1):i + 2]) > 0.5 for i in range(len(pl))])   # netezire: un cadru izolat nu conteaza
+        return {'rect': rect, 'fps': R, 'play': [bool(v) for v in pl] + [bool(pl[-1])], 'base': round(float(base), 4)}
+    except Exception as e:
+        print('react_scan esuat:', repr(e)[:120], flush=True); return None
+
+def react_segs(scan, words, a, b):
+    """[a,b] (timp master) -> segmente alternante {a,b,m:'stack'|'full', pop:[[a,b]]}. 'full' = continutul sta pe loc >=1.2 s SI se vorbeste (omul de la camera);
+    'pop' = pe acel segment, momentele in care spune ceva de referinta (uite, asta, clipul...) -> clipul apare jos ca pop-out."""
+    if not scan or not scan.get('rect'): return []
+    R = scan['fps']; pl = scan['play']; n = len(pl)
+    runs = []; i = 0
+    while i < n:
+        j = i
+        while j + 1 < n and pl[j + 1] == pl[i]: j += 1
+        runs.append([i / R, (j + 1) / R, pl[i]]); i = j + 1
+    st = [r for r in runs if (not r[2]) and r[1] - r[0] >= 1.2]    # pauze reale
+    ws = [x for x in words if not (len(x[0]) < 1)]
+    full = []
+    for r in st:
+        t0 = max(a, r[0] + 0.1); t1 = min(b, r[1] - 0.05)
+        if t1 - t0 < 1.2: continue
+        nw = sum(1 for x in ws if x[1] >= t0 - 0.1 and x[2] <= t1 + 0.2)
+        if nw < 3: continue          # liniste: nu e omul care vorbeste
+        full.append([t0, t1])
+    mg = []
+    for s in full:     # pauze apropiate (< 0.7 s) se unesc
+        if mg and s[0] - mg[-1][1] < 0.7: mg[-1][1] = s[1]
+        else: mg.append(list(s))
+    out = []; t = a
+    for s in mg:
+        if s[0] - t >= 1.0: out.append({'a': round(t, 2), 'b': round(s[0], 2), 'm': 'stack', 'pop': []}); t0 = s[0]
+        else: t0 = t     # golul dintre doua full-uri e prea mic: full-ul se lipeste de cel de dinainte
+        out.append({'a': round(t0, 2), 'b': round(s[1], 2), 'm': 'full', 'pop': []}); t = s[1]
+    if not out: return []
+    if b - t >= 1.0: out.append({'a': round(t, 2), 'b': round(b, 2), 'm': 'stack', 'pop': []})
+    else: out[-1]['b'] = round(b, 2)
+    for sg in out:
+        if sg['m'] != 'full': continue
+        sg['pa'] = [[round(sg['a'] + 0.5, 2), sg['b']]] if sg['b'] - sg['a'] >= 1.8 else []   # „mereu": clipul ramane jos pe tot segmentul
+        sp_ = []
+        for x in ws:
+            if sg['a'] <= x[1] <= sg['b'] and fold(x[0]) in REFW:
+                p0 = max(sg['a'] + 0.2, x[1] - 0.3); p1 = min(sg['b'], x[1] + 2.4)
+                if sp_ and p0 <= sp_[-1][1] + 0.4: sp_[-1][1] = max(sp_[-1][1], p1)
+                else: sp_.append([p0, p1])
+        sg['pop'] = [[round(p0, 2), round(p1, 2)] for p0, p1 in sp_ if p1 - p0 >= 1.2]
+    return out

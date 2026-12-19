@@ -114,11 +114,11 @@ def similar(c, d, Wc):
 def choose(W, SG, n, lo, hi, rules):
     """cere AI-ului principal momentele, apoi: valideaza, taie exact pe cuvinte, scoate dublurile. -> max n clipuri (dict), cele mai bune primele"""
     total = W[-1][2]; Wc = [w for w in W if not is_fill(w[0])]
-    long_ = total > float(J.get('chunk_s', 2400)) * 1.8
-    if long_:   # episod lung: AI-ul primeste doar ferestrele preselectate local (mai putine token-uri)
+    full = lines_of(SG); long_ = total > float(J.get('chunk_s', 2400)) * 1.8 or sum(len(x) + 1 for x in full) > 60_000
+    if long_:   # transcript lung: AI-ul primeste doar ferestrele preselectate local (mult mai putine token-uri, aceeasi calitate pe momentele bune)
         lines = []
-        for c in local_windows(SG, n * 3, lo, hi): lines += lines_of(SG, c['start'] - 15, c['end'] + 8) + ['--']
-    else: lines = lines_of(SG)
+        for c in local_windows(SG, n * 4, lo, hi): lines += lines_of(SG, c['start'] - 15, c['end'] + 8) + ['--']
+    else: lines = full
     try: raw, who = ai.select(lines, n, lo, hi, rules, total); print('alegere momente:', who, len(raw), flush=True)
     except Exception as e:
         print('AI indisponibil pentru alegere, scor local:', str(e)[:160], flush=True); raw = local_windows(SG, n, lo, hi); who = 'local'
@@ -137,7 +137,7 @@ def choose(W, SG, n, lo, hi, rules):
         c['title'] = noemo(c.get('title')) or (hooks[0] if hooks else 'Clip'); c['hooks'] = hooks or [c['title'][:60]]
         c['keys'] = [x for x in (c.get('keys') or []) if isinstance(x, str)][:10]; c['why'] = str(c.get('why') or c.get('reason') or '')[:200]
         c['score'] = round(float(c.get('score') or 0), 1)
-        c['text'] = ' '.join(w[0] for w in Wc if c['start'] <= w[1] <= c['end'])
+        c['text'] = ' '.join(w[0] for w in Wc if c['start'] <= w[1] <= c['end']); c['desc'] = noemo(c.get('desc'))[:400]
         out.append(c)
     good = [c for c in out if c['score'] >= 5.5]   # scor sub 5.5 = slab; il pastram doar daca altfel nu ar mai ramane clipuri
     if who != 'local' and len(good) >= min(n, 2): out = good
@@ -146,6 +146,8 @@ def choose(W, SG, n, lo, hi, rules):
 def finalize(cands, n, rules):
     """Gemini: verifica regulile + scrie descrierea cu hashtag-uri (1 apel). Clipurile care incalca regulile cad; raman maxim n."""
     if not cands: return []
+    if all(c.get('desc') for c in cands):   # AI-ul principal a dat deja descrierile si a verificat regulile in acelasi apel: niciun apel in plus
+        print('verificare + descrieri: incluse in alegere (0 apeluri extra)', flush=True); return cands[:n]
     try:
         res, who = ai.verify([{'title': c['title'], 'text': c['text']} for c in cands], rules); print('verificare + descrieri:', who, flush=True)
         keep = []

@@ -1,0 +1,19 @@
+name: clean
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: old (mai vechi de 48 h) sau all (sterge tot)
+        default: old
+jobs:
+  c:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: clean
+        env:
+          STORAGE_TOKEN: ${{ secrets.STORAGE_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+        run: python3 store.py ${{ inputs.mode || 'old' }}

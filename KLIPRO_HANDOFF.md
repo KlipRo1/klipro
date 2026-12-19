@@ -1,5 +1,5 @@
 # KLIPRO v3 — document de predare (pentru un chat nou)
-**Versiune:** 2026-12-18 (klipro33). Încarcă acest fișier + zip-ul și spune: „Citește KLIPRO_HANDOFF.md și continuă proiectul de aici.”
+**Versiune:** 2026-12-19 (klipro35). Încarcă acest fișier + zip-ul și spune: „Citește KLIPRO_HANDOFF.md și continuă proiectul de aici.”
 
 ## 1. Utilizatorul
 Român, scrie informal, iPhone 12 + laptop foarte slab (nimic greu local). Vrea răspunsuri scurte în română, pași clari de instalare, cost zero, fără emoji/SFX/„AI slop”, doar 1080p, fără cookies YouTube (doar rezervă). Face clipping pentru campanii cu reguli. Decide detaliile mărunte singur (anunță pe scurt ce a ales). Nu lăsa tokenul/cheile să ajungă în chat. Testează înainte să livrezi și spune ce n-ai putut verifica.
@@ -70,3 +70,16 @@ Spec nou (editor -> render): `cam` (suprascriere manuala), `ch`, `cz`, `sx`, `pz
 Alte: QC dintr-o singura decodare (sunet + cadre negre), master mai curat (crf 22, maxrate 7M) ca sursa pentru randarile din editor, sw cache `klipro33`.
 **Testat in sandbox:** find_cam pe video sintetic cu camera (eroare cativa px, fara urme de joc), randare react (camera, swap, cz=1 exact, ch, zoom, fara camera = vechiul mod), toate stilurile noi de subtitrari (ASS), paritate camPlan JS/Python, UI Playwright (sabloane, editor cu tab Stil si slidere).
 **NETESTAT:** find_cam pe filmari reale de streameri (fata s-a dat manual in test: YuNet nu s-a putut descarca in sandbox), timpi pe GitHub, calitatea camerei marite de la 1080p, iPhone real.
+
+- klipro34: vision.find_cam stricter (face must be >=16% of cam width, cam <=50% width / 30% area, prefers tight rect around face) so big static layout frames are no longer taken as the camera.
+
+
+## klipro35 (Reactie fara benzi + ecran plin pe om + subtitrari custom; fara ilustratii)
+- **Stiluri clip: doar Auto si Reactie** (`lay`). Plin/Larg/Split nu mai sunt stiluri; „Auto" le alege singur scena cu scena (`tidy_scenes` lipeste scenele < 1,3 s si unesc scenele vecine identice). Ilustratiile au fost scoase complet (illus.py, mode `illus`, FLUX, UI).
+- **Reactie**: camera sus (taiata exact), continutul LIPIT dedesubt, fara benzi negre. `vision.react_scan` (4 cadre/s) gaseste dreptunghiul continutului (zona care se misca, in afara camerei) -> `prep.cnt`; `render.cam_plan` face panoul de continut sa umple (cover) forma continutului; `Hc` se alege dupa forma continutului (30-44%).
+- **Ecran plin pe om**: cand continutul sta pe loc >= 1,2 s SI se vorbeste (>= 3 cuvinte) -> segment `full` (`vision.react_segs` -> `prep.rsegs`: {a,b,m:'stack'|'full',pop,pa}). `render.full_plan`: crop 9:16 din dreptunghiul camerei; daca ar fi marit > 3,4x, banda pe fundal blur (calitate). **Pop-out**: pe segmentul full, cand omul zice cuvinte de referinta (uite, asta, aia, clipul, zice, a spus...) apare jos clipul intr-un card rotunjit cu chenar rosu (`pop_plan`, PNG-uri `pop_files`, alphamerge+overlay); subtitrarea se muta deasupra cardului (`S['yov']`). Spec: `rs` (trecere pe ecran plin), `rp` auto|always|off, `cz` (acum 1 = umple), `sx`,`sy` (pozitia ferestrei in dreptunghiul continutului). `camPlan/fullPlan/popPlan` din editor.js oglindesc render.py.
+- **Subtitrari custom** (`subs.py` + `js/substyle.js`, aceeasi schema `DEF`): font, marime, culoare, MAJ, cuvinte/rand, spatiere, pozitie, contur, umbra, cutie, glow, evidentierea cuvantului activ (culoare/cutie/subliniat/glow), vizibilitate celelalte, cuvinte apar pe rand, animatii cuvant (pop/saritura/tremur/apare) si linie (apare/urca/zoom), cuvinte cheie. Toate stilurile vechi (Karaoke, Neon etc.) si sabloanele au fost scoase; stil implicit „Simplu" (alb, cuvant cu cuvant). Biblioteca: `localStorage.styles` + `config.json.styles` (sync). Constructor = foaie jos (Generare si Editor). Job-ul trimite stilul complet in `style`.
+- **API-uri mai putine**: alegerea (NIM) intoarce acum si descrierea + `violates` => verificarea Gemini nu se mai apeleaza (0 apeluri extra); transcript > 60.000 caractere => doar ferestre preselectate local (n*4). Gemini ramane rezerva/descrieri cand AI-ul principal pica.
+- Site: camPlan memorat (nu se recalculeaza la fiecare cadru), panou de stiluri mult mai usor (fara 20 de previzualizari), cache sw `klipro35`.
+**Testat in sandbox:** react_scan + react_segs pe video sintetic (dreptunghi exact, 2 pauze gasite), randare react (stack/full/pop-out/swap/fara cam/auto), 7 stiluri de subtitrari prin ASS, UI Playwright (Generare, constructor, editor: stack/full/pop, taburi Stil/Subtitrari, payload publish).
+**NETESTAT:** pe stream-uri reale (detectia continutului/pauzelor/camerei), YuNet, timpi pe GitHub, iPhone real, fonturile Lilita/Righteous (descarcate in runner).

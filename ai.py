@@ -199,8 +199,9 @@ Valoare reală: răspuns la o întrebare, opinie tăioasă, poveste, cifră conc
 Reguli de campanie (clipul NU are voie să le încalce, nici în hook): {rules or 'nu există'}
 
 Scor (1-10): 9-10 = ar merge singur viral; 7-8 = bun; sub 6 nu-l include.
+"violates": true DOAR dacă momentul încalcă CLAR regulile campaniei (în text sau în subiect); la îndoială false. Un moment cu violates=true nu va fi folosit, deci nu-l include dacă există alternative.
 Răspunde DOAR cu JSON, fără text în plus, lista ordonată de la cel mai bun la cel mai slab:
-[{{"start":sec,"end":sec,"score":1-10,"title":"4-8 cuvinte, ce se întâmplă în clip, fără emoji","hooks":["3 variante de text pentru ecran, max 8 cuvinte, română CU diacritice, fără emoji, fără ghilimele: 1) întrebare, 2) afirmație șoc / contra-intuitivă, 3) citat exact din clip"],"why":"o propoziție, de ce merge","keys":[max 8 cuvinte cheie din clip, exact cum apar în transcript, fără diacritice schimbate]}}]
+[{{"start":sec,"end":sec,"score":1-10,"title":"4-8 cuvinte, ce se întâmplă în clip, fără emoji","hooks":["3 variante de text pentru ecran, max 8 cuvinte, română CU diacritice, fără emoji, fără ghilimele: 1) întrebare, 2) afirmație șoc / contra-intuitivă, 3) citat exact din clip"],"why":"o propoziție, de ce merge","keys":[max 8 cuvinte cheie din clip, exact cum apar în transcript, fără diacritice schimbate],\"violates\":false,\"desc\":\"descrierea postării: 1-2 propoziții scurte (max 180 caractere), română cu diacritice, naturală, fără emoji, fără clișee, fără spoilere la payoff; la final 3-5 hashtag-uri relevante, litere mici, fără diacritice\"}}]
 Transcript:
 {tr}"""
 def chunk_text(lines, budget_chars):
