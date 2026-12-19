@@ -211,11 +211,11 @@ def find_cam(f, dur, w, h, ppl):
         for x0 in L:
             for x1 in Rr:
                 bw = x1 - x0
-                if not (0.10 * sw <= bw <= 0.62 * sw) or not (fw / bw >= 0.10 and fw / bw <= 0.75): continue
+                if not (0.10 * sw <= bw <= 0.50 * sw) or not (fw / bw >= 0.16 and fw / bw <= 0.75): continue   # fata trebuie sa umple o parte rezonabila din camera (altfel e un cadru mare de layout, nu camera)
                 for y0 in T:
                     for y1 in Bt:
                         bh = y1 - y0
-                        if not (0.10 * sh <= bh <= 0.75 * sh) or not (0.55 <= bw / bh <= 2.6): continue
+                        if not (0.10 * sh <= bh <= 0.60 * sh) or not (0.55 <= bw / bh <= 2.6) or fh / bh < 0.16 or bw * bh > 0.30 * sw * sh: continue
                         if not (x0 < fx - fw / 2 and fx + fw / 2 < x1 and y0 < fy - fh / 2 and fy + fh / 2 < y1): continue
                         s = []
                         if x0 > 1: s.append(fl(x0, y0, y1))
@@ -223,7 +223,7 @@ def find_cam(f, dur, w, h, ppl):
                         if y0 > 1: s.append(fh_(y0, x0, x1))
                         if y1 < sh - 1: s.append(fh_(y1, x0, x1))
                         if len(s) < 2 or min(s) < 0.4: continue
-                        sc = float(np.mean(s)) + 0.12 * min(0.4, bw * bh / (sw * sh)) - 0.06 * abs((fx - (x0 + x1) / 2) / bw)
+                        sc = float(np.mean(s)) + 0.10 * min(0.45, fw / bw) / 0.45 - 0.06 * abs((fx - (x0 + x1) / 2) / bw)   # preferam dreptunghiul STRANS in jurul fetei, nu pe cel mare
                         if best is None or sc > best[0]: best = (sc, x0, y0, x1, y1, float(np.mean(s)))
         if best is None or best[5] < 0.6: return None
         _, x0, y0, x1, y1, cf = best
