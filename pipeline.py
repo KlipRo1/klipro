@@ -63,11 +63,34 @@ def tidy_scenes(scs, min_len=1.3):
                 m = absorb(i, j); lo = min(i, j); sc[lo:lo + 2] = [m]; ch = True; break
     out = []
     for x in sc:
-        if out and out[-1]['mode'] == x['mode'] and x['mode'] != 'split':
+        if out and out[-1]['mode'] == x['mode'] and x['mode'] != 'split' and out[-1].get('spk') == x.get('spk'):
             p = out[-1]; p['b'] = x['b']; p['tr'] = (p.get('tr') or []) + (x.get('tr') or []); p['cx'] = round(float(np.median([v for _, v in p['tr']])), 4) if p['tr'] else p.get('cx', 0.5)
         else: out.append(x)
     for x in out: x['tr'] = thin(sorted(x.get('tr') or []))
     return out
+def person_tr(smp, a0, p, w, x, y):
+    """traiectoria x (relativ) a unei persoane stabile in [x,y]: fata cea mai apropiata de pozitia ei, netezita"""
+    tr = []
+    for j, fl in enumerate(smp):
+        t_ = a0 + j / 3
+        if not (x - 0.3 <= t_ < y + 0.3) or not fl: continue
+        q = min(fl, key=lambda z: abs(z[0] - p['cx'] * w))
+        if abs(q[0] - p['cx'] * w) < 0.12 * w: tr.append((t_, q[0] / w))
+    if len(tr) >= 3: v = smooth([v for _, v in tr], 5); tr = [(t, float(u)) for (t, _), u in zip(tr, v)]
+    return thin(tr)
+def apply_speaker(scenes, sp_, smp, a0, w, h):
+    """scenele cu 2 oameni departati (cadru larg / split) -> cat timp vorbeste clar unul singur, cadru 9:16 pe el (taietura la schimbarea vorbitorului); cand vorbesc amandoi / neclar, ramane cadrul larg sau split"""
+    segs = sp_['segs']; who = sp_['who']; out = []; used = 0
+    for sc in scenes:
+        if sc['mode'] not in ('wide', 'split') or sc.get('n', 0) != 2: out.append(sc); continue
+        for sg in segs:
+            x = max(sc['a'], sg['a']); y = min(sc['b'], sg['b'])
+            if y - x < 0.3: continue
+            n_ = dict(sc); n_['a'] = round(x, 2); n_['b'] = round(y, 2)
+            if sg['spk'] is not None:
+                p = who[sg['spk']]; tr = person_tr(smp, a0, p, w, x, y); n_.update({'mode': 'crop', 'spk': sg['spk'], 'cx': round(p['cx'], 4), 'tr': tr, 'fa': None, 'tr2': None}); used += 1
+            out.append(n_)
+    return out, used
 MODELS = [False]
 def prepare_clip(idea, words, out, pid, seg):
     """un moment -> master.mp4 (sursa pentru randari) + proxy.mp4 (editor) + scene/oameni + prep.json. `words` = cuvintele (absolute) din jurul momentului"""
@@ -110,19 +133,24 @@ def prepare_clip(idea, words, out, pid, seg):
         cx0 = float(np.median([v for _, v in tr])) if tr else 0.5
         scenes.append({'a': round(x, 2), 'b': round(y, 2), 'mode': mode, 'n': int(np.median([len(q) for q in S_])) if S_ else 0, 'cx': round(cx0, 4), 'tr': thin(tr), 'fa': fa, 'tr2': [thin(tr2[0]), thin(tr2[1])] if fa else None})
         print(f'scena [{x:.1f}-{y:.1f}s] oameni={scenes[-1]["n"]} -> {mode}', flush=True)
+    if lay == 'auto' and J.get('spk', True) and w / h >= 1.3 and len(ppl) >= 2 and any(x['mode'] in ('wide', 'split') and x.get('n') == 2 for x in scenes):
+        T_s = time.time(); spk = vision.spk_segments(f, a0, b0, ppl, [[x[0], x[1] - s0, x[2] - s0] for x in words if idea['start'] - 8 <= x[1] <= idea['end'] + 8], w, h)
+        if spk:
+            scenes, nu = apply_speaker(scenes, spk, smp, a0, w, h); print('vorbitor:', [(z['a'], z['b'], z['spk']) for z in spk['segs']], f'| crop pe vorbitor in {nu} bucati, raport gura/liniste {spk["rel"]} [{time.time() - T_s:.1f}s]', flush=True)
+        else: print('vorbitor: nesigur, raman cadrul larg / split', flush=True)
     scenes = tidy_scenes(scenes)
     for sc in scenes: sc['am'] = sc['mode']   # ce a decis „Auto"; editorul se intoarce aici cand alegi din nou Auto
     cnt = None; rsegs = []
     if lay == 'react' and cam:   # Reactie: continutul aratat + cand omul vorbeste (continutul sta pe loc) trecem pe el, plin
-        T_r = time.time(); scan = vision.react_scan(f, w, h, cam, ppl); cnt = scan['rect'] if scan else None
+        T_r = time.time(); scan = vision.react_scan(f, w, h, cam, ppl); cnt = vision.avoid_cam(scan['rect'], cam, w, h) if scan else None
         rsegs = vision.react_segs(scan, [[x[0], x[1] - s0, x[2] - s0] for x in words if idea['start'] - 8 <= x[1] <= idea['end'] + 8], idea['start'] - s0, idea['end'] - s0)
-        print('continut:', cnt if cnt else 'negăsit', '| segmente:', [(x['m'][0], x['a'], x['b'], len(x['pop'])) for x in rsegs], f'[{time.time() - T_r:.1f}s]', flush=True)
+        print('continut:', cnt if cnt else 'negăsit', '| pauze clip:', (scan or {}).get('frz'), '| segmente:', [(x['m'][0], x['a'], x['b'], len(x['pop'])) for x in rsegs], f'[{time.time() - T_r:.1f}s]', flush=True)
     print(f'stil clip: {lay} | oameni stabili: {len(ppl)}', flush=True)
     br = [{'at': round(b['at'] - s0, 1), 'q': b['q'], 'c': pexels(b['q'])} for b in idea.get('broll', [])]
     wl = [[x[0], round(x[1] - s0, 2), round(x[2] - s0, 2)] for x in words if idea['start'] - 8 <= x[1] <= idea['end'] + 8 and x[1] - s0 < dur + 1]
     prep = {'v': 2, 'pid': pid, 'aid': JOB, 'idea': idea, 'w': w, 'h': h, 'fps': fps, 'dur': round(dur, 2), 't0': round(s0, 2), 'cw': cw, 'a': round(idea['start'] - s0, 2), 'b': round(idea['end'] - s0, 2), 'words': wl, 'scenes': scenes, 'broll': br, 'src_h': h, 'lay': lay, 'ppl': ppl, 'fa': fa_g, 'cam': cam, 'cnt': cnt, 'rsegs': rsegs}
     st = {**R.BASE, **(J.get('style') or {}), 'hook': bool(J.get('hook', True)), 'subs': bool(J.get('subs', True)), 'blur': bool(J.get('blur', True)), 'fx': bool(J.get('fx', True))}
-    prep['spec'] = {'hook': idea['hooks'][0], 'style': st, 'lay': lay, 'swap': bool(J.get('swap')), 'pz': 1, 'rs': bool(J.get('rs', True)), 'rp': J.get('rp', 'auto') if J.get('rp') in ('auto', 'always', 'off') else 'auto'}   # exact ce s-a randat; editorul porneste de aici
+    prep['spec'] = {'hook': idea['hooks'][0], 'style': st, 'lay': lay, 'swap': bool(J.get('swap')), 'pz': 1, 'rs': bool(J.get('rs', True)), 'rp': J.get('rp') if J.get('rp') in ('auto', 'ref', 'off') else 'auto'}   # 'always' (vechi) = auto   # exact ce s-a randat; editorul porneste de aici
     json.dump(prep, open(out + '/prep.json', 'w'), ensure_ascii=False); unit(out, pid, 'prep')
     return prep
 def spec_of(prep):

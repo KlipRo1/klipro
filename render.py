@@ -91,16 +91,32 @@ def pop_plan(cnt, w, h):
     else: CH = 640; CW = _ev(max(360, 640 * ca))
     return {'x': (PW - CW) // 2 // 2 * 2, 'y': OH - POPM - CH, 'cw': CW, 'ch': CH, 'win': (_ev(rx), _ev(ry), _ev(rw), _ev(rh))}
 
+POPD = 40    # margine in jurul cardului pentru umbra moale
 def pop_files(tag, pp):
-    """masca rotunjita (alpha pentru card) + baza rosie rotunjita (chenarul) ca PNG-uri, desenate anti-aliasat"""
+    """masca rotunjita (alpha pentru card) + cadrul cardului (umbra moale + chenar rosu rotunjit) ca PNG-uri, desenate anti-aliasat.
+    Cadrul e cu POPD + POPB px mai mare decat cardul pe fiecare latura; cardul se pune in el la (POPD + POPB, POPD + POPB)"""
     def rr(wd, ht, r):
         k = 4; m = np.zeros((ht * k, wd * k), np.uint8); R = r * k
         cv2.rectangle(m, (R, 0), (wd * k - R - 1, ht * k - 1), 255, -1); cv2.rectangle(m, (0, R), (wd * k - 1, ht * k - R - 1), 255, -1)
         for cx_, cy_ in ((R, R), (wd * k - R - 1, R), (R, ht * k - R - 1), (wd * k - R - 1, ht * k - R - 1)): cv2.circle(m, (cx_, cy_), R, 255, -1)
         return cv2.resize(m, (wd, ht), interpolation=cv2.INTER_AREA)
     CW, CH = pp['cw'], pp['ch']; mk = rr(CW, CH, POPR); cv2.imwrite(f'pm_{tag}.png', mk)
-    bs = rr(CW + 2 * POPB, CH + 2 * POPB, POPR + POPB); b4 = np.zeros((bs.shape[0], bs.shape[1], 4), np.uint8); b4[..., 2] = 225; b4[..., 1] = 29; b4[..., 0] = 46; b4[..., 3] = bs; cv2.imwrite(f'pb_{tag}.png', b4)
-    return f'pm_{tag}.png', f'pb_{tag}.png'
+    BW, BH = CW + 2 * POPB, CH + 2 * POPB; FW, FH = BW + 2 * POPD, BH + 2 * POPD
+    red = np.zeros((FH, FW), np.float32); red[POPD:POPD + BH, POPD:POPD + BW] = rr(BW, BH, POPR + POPB) / 255.0
+    sh = np.zeros((FH, FW), np.float32); sh[POPD + 12:POPD + 12 + BH, POPD:POPD + BW] = rr(BW, BH, POPR + POPB) / 255.0
+    sh = cv2.GaussianBlur(sh, (0, 0), 15) * 0.55
+    al = red + sh * (1 - red); fr = np.zeros((FH, FW, 4), np.uint8)
+    fr[..., 2] = 225; fr[..., 1] = 29; fr[..., 0] = 46     # chenar rosu (BGR); unde e doar umbra, culoarea nu conteaza (alpha mic + negru)
+    for c in range(3): fr[..., c] = (fr[..., c].astype(np.float32) * np.where(red > 0.002, red / np.maximum(al, 1e-4), 0)).astype(np.uint8)
+    fr[..., 3] = np.clip(al * 255, 0, 255).astype(np.uint8); cv2.imwrite(f'pb_{tag}.png', fr)
+    return f'pm_{tag}.png', f'pb_{tag}.png', FW, FH
+
+POP_TI, POP_TO = 0.30, 0.22    # cat dureaza intrarea / iesirea cardului (secunde). Aceleasi valori in popAnim() din js/editor.js
+def pop_anim(p0, p1):
+    """expresii ffmpeg (timp t al blocului) pentru scara si deplasarea pe verticala a cardului: intra cu revenire usoara (de la 80%, urca 44 px), iese micsorandu-se (12%) si coborand 34 px"""
+    u = f"clip((t-{p0:.3f})/{POP_TI},0,1)"; e = f"(1+2*({u}-1)*({u}-1)*({u}-1)+({u}-1)*({u}-1))"
+    v = f"clip((t-{p1 - POP_TO:.3f})/{POP_TO},0,1)"
+    return f"((0.80+0.20*{e})*(1-0.12*{v}*{v}))", f"((1-{e})*44+34*{v}*{v})"
 
 def cam_vf(src, out, cp):
     """camera: taiere exacta + (daca e marita mult) usoara curatare de zgomot inainte de marire si claritate dupa"""
@@ -155,14 +171,14 @@ def chain(i, sb, lab, w, h, cw, X, S):
         s = tr + 'null[' + lab + 'x];'
         if not pops: return s + full_vf(f'{lab}x', lab, fp)
         K = len(pops); s += f"[{lab}x]split={K + 1}[{lab}y]" + ''.join(f'[{lab}z{k}]' for k in range(K)) + ';' + full_vf(f'{lab}y', f'{lab}c0', fp); cur = f'{lab}c0'
-        wx, wy, vw, vh = pp['win']
+        wx, wy, vw, vh = pp['win']; OFF = POPD + POPB
         for k, pv in enumerate(pops):
-            p0, p1 = pv['a'], pv['b']; ys = f"{pp['y']}+if(lt(t,{p0 + 0.22:.3f}),(1-clip((t-{p0:.3f})/0.22,0,1))*46,0)"
-            s += (f"[{lab}z{k}]crop={vw}:{vh}:{wx}:{wy},scale={pp['cw']}:{pp['ch']}:flags=lanczos,format=yuva420p[{lab}k{k}];[{pv['mi']}:v]format=gray[{lab}m{k}];[{lab}k{k}][{lab}m{k}]alphamerge,"
-                  f"fade=t=in:st={p0:.3f}:d=0.18:alpha=1,fade=t=out:st={p1 - 0.15:.3f}:d=0.15:alpha=1[{lab}d{k}];"
-                  f"[{pv['bi']}:v]format=rgba,fade=t=in:st={p0:.3f}:d=0.18:alpha=1,fade=t=out:st={p1 - 0.15:.3f}:d=0.15:alpha=1[{lab}e{k}];"
-                  f"[{cur}][{lab}e{k}]overlay=x={pp['x'] - POPB}:y='{ys}-{POPB}':enable='between(t,{p0:.3f},{p1:.3f})':eof_action=pass[{lab}f{k}];"
-                  f"[{lab}f{k}][{lab}d{k}]overlay=x={pp['x']}:y='{ys}':enable='between(t,{p0:.3f},{p1:.3f})':eof_action=pass[{lab}g{k}];")
+            p0, p1 = pv['a'], pv['b']; F, DY = pop_anim(p0, p1); FW, FH = pv['fw'], pv['fh']; cxm = PW / 2; cym = pp['y'] + pp['ch'] / 2
+            s += (f"[{lab}z{k}]crop={vw}:{vh}:{wx}:{wy},scale={pp['cw']}:{pp['ch']}:flags=lanczos,format=yuva420p[{lab}k{k}];[{pv['mi']}:v]format=gray[{lab}m{k}];[{lab}k{k}][{lab}m{k}]alphamerge[{lab}d{k}];"
+                  f"[{pv['bi']}:v]format=rgba[{lab}e{k}];[{lab}e{k}][{lab}d{k}]overlay=x={OFF}:y={OFF}:format=auto:eof_action=pass,format=rgba,"
+                  f"fade=t=in:st={p0:.3f}:d=0.20:alpha=1,fade=t=out:st={p1 - 0.20:.3f}:d=0.20:alpha=1,"
+                  f"scale=w='2*trunc({FW}*{F}/2)':h='2*trunc({FH}*{F}/2)':eval=frame:flags=bicubic[{lab}c{k}];"
+                  f"[{cur}][{lab}c{k}]overlay=x='{cxm:.1f}-w/2':y='{cym:.1f}-h/2+{DY}':enable='between(t,{p0:.3f},{p1:.3f})':eof_action=pass[{lab}g{k}];")
             cur = f'{lab}g{k}'
         return s + f'[{cur}]null[{lab}];'
     if mode == 'panel':
@@ -234,11 +250,11 @@ def build_clip(n, spec, src, pr, threads, quality='inalt', brolls=None, out=OUT)
                     if x1 - x0 < 2 / fps: continue
                     if x['m'] != 'full': blocks.append({'a': x0, 'b': x1, 'mode': ('panel', pan)}); continue
                     pops = []
-                    for p0, p1 in ([] if rp == 'off' or not pp else (x.get('pa') if rp == 'always' else x.get('pop')) or []):
+                    for p0, p1 in ([] if rp == 'off' or not pp else (x.get('pop') if rp == 'ref' else x.get('pa')) or []):
                         p0 = max(p0, x0) - x0; p1 = min(p1, x1) - x0
                         if p1 - p0 < 0.8: continue
-                        mf, bf = pop_files(f'{n}_{len(pops)}', pp); ins += ['-loop', '1', '-framerate', f'{fps:g}', '-t', f'{x1 - x0 + 0.5:.3f}', '-i', mf, '-loop', '1', '-framerate', f'{fps:g}', '-t', f'{x1 - x0 + 0.5:.3f}', '-i', bf]
-                        pops.append({'a': p0, 'b': p1, 'mi': nin, 'bi': nin + 1}); nin += 2; yov.append((x0 - a + p0, x0 - a + p1, pp['y'] - 90))
+                        mf, bf, pfw, pfh = pop_files(f'{n}_{len(pops)}', pp); ins += ['-loop', '1', '-framerate', f'{fps:g}', '-t', f'{x1 - x0 + 0.5:.3f}', '-i', mf, '-loop', '1', '-framerate', f'{fps:g}', '-t', f'{x1 - x0 + 0.5:.3f}', '-i', bf]
+                        pops.append({'a': p0, 'b': p1, 'mi': nin, 'bi': nin + 1, 'fw': pfw, 'fh': pfh}); nin += 2; yov.append((x0 - a + p0, x0 - a + p1, pp['y'] - 90))
                     blocks.append({'a': x0, 'b': x1, 'mode': ('camfull', {'fp': fp, 'pops': pops, 'pp': pp})})
                 if len(blocks) < 2 and blocks[0]['mode'][0] == 'panel': blocks = None
                 else: note.append(f"{sum(1 for z in blocks if z['mode'][0] == 'camfull')} treceri pe ecran plin" + (f", {len(yov)} pop-out" if yov else ''))

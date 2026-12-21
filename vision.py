@@ -247,17 +247,61 @@ _FOLD = str.maketrans({'ă': 'a', 'â': 'a', 'î': 'i', 'ș': 's', 'ş': 's', '�
 def fold(x): return re.sub(r'[^a-z]', '', x.lower().translate(_FOLD))
 REFW = {'uite', 'uitati', 'vezi', 'vedeti', 'asta', 'aia', 'aceea', 'acolo', 'clipul', 'clip', 'video', 'videoclipul', 'filmul', 'filmuletul', 'tipa', 'tipul', 'doamna', 'domnul', 'femeia', 'barbatul', 'zice', 'zis', 'spus', 'spune', 'zicea', 'imaginea', 'poza', 'ecranul'}
 
+FRZ_MIN = 1.4      # cat trebuie sa stea clipul pe loc ca sa fie „pauza” (secunde)
+FRZ_R = 8          # cadre/s pentru detectia pauzei
+
+def _frozen_runs(Rg, R):
+    """Pauze REALE ale clipului, in dreptunghiul continutului. Rg = (N, h, w) uint8 gri, R cadre/s -> [[t0, t1], ...] (secunde, timp master).
+    Pauza = cadrul e IDENTIC (cu zgomot de compresie): sub ~0,1% din pixeli se schimba, pe 8 cadre/s. Pragul se adapteaza la zgomotul clipului, dar nu trece de 0,15%.
+    Miscarea mica (un om care se misca, un obiect care se plimba incet) NU e pauza: acolo se schimba mereu cel putin 0,3% din pixeli.
+    Verificari: o clipire scurta (buton, cursor) intr-o pauza nu o rupe daca cadrele de dinainte si de dupa sunt la fel; fiecare bucata de pauza de >= 1 s trebuie sa aiba primul si ultimul cadru la fel (miscarea lenta se aduna, zgomotul nu)."""
+    n = len(Rg) - 1
+    if n < int(FRZ_MIN * R): return []
+    f2 = np.zeros(n); md = np.zeros(n)
+    for i in range(0, n, 48):
+        j = min(n, i + 48); d = np.abs(Rg[i + 1:j + 1].astype(np.int16) - Rg[i:j].astype(np.int16))
+        f2[i:j] = (d >= 2).reshape(j - i, -1).mean(1); md[i:j] = d.reshape(j - i, -1).mean(1)
+    thr = min(0.0015, max(0.0008, 3 * float(np.percentile(f2, 10))))
+    z = (f2 < thr) & (md < 0.2)
+    def same(i, j, tol=0.004):    # cadrul i seamana cu cadrul j (in dreptunghiul continutului)?
+        dd = np.abs(Rg[i].astype(np.int16) - Rg[j].astype(np.int16)); return float((dd > 6).mean()) < tol and float(dd.mean()) < 0.6
+    runs = []; i = 0
+    while i < n:
+        if not z[i]: i += 1; continue
+        j = i
+        while j + 1 < n and z[j + 1]: j += 1
+        runs.append([i, j]); i = j + 1
+    merged = []    # [i0, i1, [sub-runs]]
+    for r in runs:
+        if merged:
+            M_ = merged[-1]
+            if r[0] - M_[1] - 1 <= int(1.0 * R) and same(M_[1] + 1, r[0]): M_[1] = r[1]; M_[2].append(r); continue
+        merged.append([r[0], r[1], [r]])
+    # bucati scurte prinse intre clipiri (ex. butonul ramane 0,3 s): daca o bucata mai veche se potriveste cu una de dupa, le leaga peste gol
+    k = 0
+    while k + 2 < len(merged):
+        A, C = merged[k], merged[k + 2]
+        if C[0] - A[1] - 1 <= int(1.0 * R) and same(A[1] + 1, C[0]) and (merged[k + 1][1] - merged[k + 1][0] + 1) < int(0.6 * R):
+            A[1] = C[1]; A[2] += merged[k + 1][2] + C[2]; del merged[k + 1:k + 3]
+        else: k += 1
+    out = []
+    for i0, i1, subs in merged:
+        if (i1 - i0 + 1) < int(FRZ_MIN * R): continue
+        if all(same(a, b + 1) for a, b in subs if b - a + 1 >= R): out.append([round(i0 / R, 3), round((i1 + 1) / R, 3)])
+    return out
+
 def react_scan(f, w, h, cam, ppl):
-    """Scaneaza clipul (4 cadre/s, mic) si gaseste: (1) dreptunghiul continutului aratat (zona care se misca, in afara camerei) si (2) pentru fiecare moment daca continutul ruleaza sau sta pe loc.
-    -> {'rect': {x,y,w,h} relativ | None, 'fps': 4, 'play': [bool,...]} sau None daca nu se poate analiza"""
+    """Scaneaza clipul (mic) si gaseste: (1) dreptunghiul continutului aratat (zona care se misca, in afara camerei) si (2) pauzele reale ale clipului (cadru inghetat).
+    -> {'rect': {x,y,w,h} relativ | None, 'fps': 4, 'play': [bool,...], 'frz': [[t0,t1],...]} sau None daca nu se poate analiza"""
     if w / h < 1.3: return None
     try:
         sw = 320; sh = int(h * sw / w) // 2 * 2; R = 4
-        raw = sp.run(['ffmpeg', '-v', 'error', '-i', f, '-vf', f'fps={R},scale={sw}:{sh}:flags=area,format=gray', '-f', 'rawvideo', '-'], capture_output=True, timeout=300).stdout
-        fs = sw * sh; N = len(raw) // fs
-        if N < 12: return None
-        Fr = np.frombuffer(raw, np.uint8, N * fs).reshape(N, sh, sw).astype(np.int16)
-        M = (np.abs(Fr[1:] - Fr[:-1]) > 12); del Fr
+        raw = sp.run(['ffmpeg', '-v', 'error', '-i', f, '-vf', f'fps={FRZ_R},scale={sw}:{sh}:flags=area,format=gray', '-f', 'rawvideo', '-'], capture_output=True, timeout=300).stdout
+        fs = sw * sh; N8 = len(raw) // fs
+        if N8 < 24: return None
+        F8 = np.frombuffer(raw, np.uint8, N8 * fs).reshape(N8, sh, sw)
+        Fr = F8[::FRZ_R // R]; N = len(Fr)
+        M = (np.abs(Fr[1:].astype(np.int16) - Fr[:-1].astype(np.int16)) > 12)
         live = np.ones((sh, sw), bool)
         if cam:   # camera exclusa (cu 2% margine): ce se misca acolo e omul, nu continutul
             x0 = int(max(0, (cam['x'] - 0.02) * sw)); x1 = int(min(sw, (cam['x'] + cam['w'] + 0.02) * sw)); y0 = int(max(0, (cam['y'] - 0.02) * sh)); y1 = int(min(sh, (cam['y'] + cam['h'] + 0.02) * sh))
@@ -265,9 +309,9 @@ def react_scan(f, w, h, cam, ppl):
         if live.sum() < 0.2 * sw * sh: return None
         M &= live[None]
         c = M.reshape(len(M), -1).sum(1) / float(live.sum())     # fractia de pixeli care s-au schimbat, pe cadru
-        if np.percentile(c, 90) < 0.012: return {'rect': None, 'fps': R, 'play': [True] * (N)}
+        if np.percentile(c, 90) < 0.012: return {'rect': None, 'fps': R, 'play': [True] * (N), 'frz': []}
         play = c > max(0.02, 0.2 * np.percentile(c, 90))
-        if play.sum() < 6: return {'rect': None, 'fps': R, 'play': [True] * N}
+        if play.sum() < 6: return {'rect': None, 'fps': R, 'play': [True] * N, 'frz': []}
         A = M[play].mean(0) > 0.30
         k = max(3, int(sw * 0.07)) | 1
         A = cv2.copyMakeBorder(A.astype(np.uint8), k, k, k, k, cv2.BORDER_CONSTANT, value=0)   # cu margine goala: inchiderea nu mai intinde continutul pana la marginea cadrului
@@ -279,30 +323,33 @@ def react_scan(f, w, h, cam, ppl):
             i = 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA])); x, y, bw, bh = [int(v) for v in st[i, :4]]
             if bw * bh >= 0.10 * sw * sh and bw >= 0.18 * sw and bh >= 0.25 * sh:
                 rect = {'x': round(x / sw, 4), 'y': round(y / sh, 4), 'w': round(bw / sw, 4), 'h': round(bh / sh, 4)}
-        if rect is None: return {'rect': None, 'fps': R, 'play': [True] * N}
+        if rect is None: return {'rect': None, 'fps': R, 'play': [True] * N, 'frz': []}
         x0 = int(rect['x'] * sw); y0 = int(rect['y'] * sh); x1 = x0 + max(1, int(rect['w'] * sw)); y1 = y0 + max(1, int(rect['h'] * sh))
         pf = M[:, y0:y1, x0:x1].reshape(len(M), -1).mean(1); base = np.percentile(pf, 85); thr = max(0.004, 0.18 * base)
         pl = pf >= thr
         pl = np.array([np.median(pl[max(0, i - 1):i + 2]) > 0.5 for i in range(len(pl))])   # netezire: un cadru izolat nu conteaza
-        return {'rect': rect, 'fps': R, 'play': [bool(v) for v in pl] + [bool(pl[-1])], 'base': round(float(base), 4)}
+        frz = _frozen_runs(F8[:, y0:y1, x0:x1], FRZ_R)
+        return {'rect': rect, 'fps': R, 'play': [bool(v) for v in pl] + [bool(pl[-1])], 'base': round(float(base), 4), 'frz': frz}
     except Exception as e:
         print('react_scan esuat:', repr(e)[:120], flush=True); return None
 
 def react_segs(scan, words, a, b):
-    """[a,b] (timp master) -> segmente alternante {a,b,m:'stack'|'full', pop:[[a,b]]}. 'full' = continutul sta pe loc >=1.2 s SI se vorbeste (omul de la camera);
-    'pop' = pe acel segment, momentele in care spune ceva de referinta (uite, asta, clipul...) -> clipul apare jos ca pop-out."""
+    """[a,b] (timp master) -> segmente alternante {a,b,m:'stack'|'full', pop:[[a,b]], pa:[[a,b]]}.
+    'full' = clipul a fost OPRIT de om (cadru inghetat >= 1,4 s) SI omul vorbeste. Miscare mica in clip NU conteaza ca pauza.
+    'pa' = pe tot segmentul full, clipul apare jos intr-un card (pop-out); 'pop' = doar cand spune ceva de referinta (uite, asta, clipul...)."""
     if not scan or not scan.get('rect'): return []
-    R = scan['fps']; pl = scan['play']; n = len(pl)
-    runs = []; i = 0
-    while i < n:
-        j = i
-        while j + 1 < n and pl[j + 1] == pl[i]: j += 1
-        runs.append([i / R, (j + 1) / R, pl[i]]); i = j + 1
-    st = [r for r in runs if (not r[2]) and r[1] - r[0] >= 1.2]    # pauze reale
+    if scan.get('frz') is not None: st = [[x0, x1] for x0, x1 in scan['frz'] if x1 - x0 >= FRZ_MIN]
+    else:   # prep vechi, fara detectia de pauza: ca inainte
+        R = scan['fps']; pl = scan['play']; n = len(pl); runs = []; i = 0
+        while i < n:
+            j = i
+            while j + 1 < n and pl[j + 1] == pl[i]: j += 1
+            runs.append([i / R, (j + 1) / R, pl[i]]); i = j + 1
+        st = [[r[0], r[1]] for r in runs if (not r[2]) and r[1] - r[0] >= 1.2]
     ws = [x for x in words if not (len(x[0]) < 1)]
     full = []
     for r in st:
-        t0 = max(a, r[0] + 0.1); t1 = min(b, r[1] - 0.05)
+        t0 = max(a, r[0] + 0.12); t1 = min(b, r[1] - 0.06)
         if t1 - t0 < 1.2: continue
         nw = sum(1 for x in ws if x[1] >= t0 - 0.1 and x[2] <= t1 + 0.2)
         if nw < 3: continue          # liniste: nu e omul care vorbeste
@@ -321,7 +368,7 @@ def react_segs(scan, words, a, b):
     else: out[-1]['b'] = round(b, 2)
     for sg in out:
         if sg['m'] != 'full': continue
-        sg['pa'] = [[round(sg['a'] + 0.5, 2), sg['b']]] if sg['b'] - sg['a'] >= 1.8 else []   # „mereu": clipul ramane jos pe tot segmentul
+        sg['pa'] = [[round(sg['a'] + 0.15, 2), sg['b']]] if sg['b'] - sg['a'] >= 1.2 else []   # clipul oprit sta jos pe tot segmentul (intra dupa 0,15 s, iese la sfarsit)
         sp_ = []
         for x in ws:
             if sg['a'] <= x[1] <= sg['b'] and fold(x[0]) in REFW:
@@ -330,3 +377,139 @@ def react_segs(scan, words, a, b):
                 else: sp_.append([p0, p1])
         sg['pop'] = [[round(p0, 2), round(p1, 2)] for p0, p1 in sp_ if p1 - p0 >= 1.2]
     return out
+
+# ---------------- Auto: cine vorbeste (podcast / interviu cu 2 oameni departati) -> cadrul 9:16 urmareste vorbitorul ----------------
+SPK_R = 10        # cadre/s pentru miscarea gurii
+SPK_MIN = 1.8     # cat sta minim pe un vorbitor (secunde): fara taieturi nervoase
+def spk_activity(f, a0, dur, P, w, h):
+    """miscarea zonei gurii pentru fiecare dintre cele 2 persoane (P = [{cx,cy,fw,fh}] relativ, stanga->dreapta), SPK_R cadre/s.
+    Un singur ffmpeg: din fiecare fata se taie un patrat mic (64x64); gura = jumatatea de jos a fetei, fruntea (miscarea capului) se scade.
+    -> (t[N], act[N,2]) sau None"""
+    try:
+        fl = []; zs = []
+        for k, p in enumerate(P):
+            fw = max(24.0, p['fw'] * w); fh = max(24.0, p['fh'] * h); cx = p['cx'] * w; cy = p['cy'] * h
+            bw = int(min(w, 2.2 * fw)) // 2 * 2; bh = int(min(h, 2.2 * fh)) // 2 * 2
+            x = int(np.clip(cx - bw / 2, 0, w - bw)); y = int(np.clip(cy - 0.95 * fh, 0, h - bh)); kx = 64.0 / bw; ky = 64.0 / bh; fx = (cx - x) * kx; fy = (cy - y) * ky
+            cl = lambda v: int(max(0, min(64, v)))
+            m = (cl(fy + 0.05 * fh * ky), cl(fy + 0.55 * fh * ky) + 1, cl(fx - 0.42 * fw * kx), cl(fx + 0.42 * fw * kx) + 1)
+            u = (cl(fy - 0.55 * fh * ky), cl(fy - 0.10 * fh * ky) + 1, m[2], m[3])
+            if m[1] - m[0] < 3 or m[3] - m[2] < 3 or u[1] - u[0] < 3: return None
+            fl.append(f'[s{k}]crop={bw}:{bh}:{x}:{y},scale=64:64:flags=area[p{k}]'); zs.append((m, u))
+        fg = f'[0:v]fps={SPK_R},split=2[s0][s1];' + ';'.join(fl) + ';[p0][p1]hstack=inputs=2,format=gray[o]'
+        raw = sp.run(['ffmpeg', '-v', 'error', '-ss', f'{a0:.3f}', '-t', f'{dur:.3f}', '-i', f, '-filter_complex', fg, '-map', '[o]', '-f', 'rawvideo', '-'], capture_output=True, timeout=300).stdout
+        fs = 128 * 64; N = len(raw) // fs
+        if N < 20: return None
+        F = np.frombuffer(raw, np.uint8, N * fs).reshape(N, 64, 128).astype(np.float32)
+        act = np.zeros((N - 1, 2), np.float32)
+        for k in (0, 1):
+            D = np.abs(np.diff(F[:, :, 64 * k:64 * (k + 1)], axis=0)); m, u = zs[k]
+            am = D[:, m[0]:m[1], m[2]:m[3]].mean((1, 2)); au = D[:, u[0]:u[1], u[2]:u[3]].mean((1, 2))
+            act[:, k] = np.maximum(0.0, am - 0.6 * au)       # miscarea capului (frunte) nu conteaza ca vorbire
+        return a0 + (np.arange(N - 1) + 1) / SPK_R, act
+    except Exception as e:
+        print('spk_activity esuat:', repr(e)[:120], flush=True); return None
+
+def _runs_of(lab):
+    out = []; i = 0
+    while i < len(lab):
+        j = i
+        while j + 1 < len(lab) and lab[j + 1] == lab[i]: j += 1
+        out.append([i, j + 1, lab[i]]); i = j + 1
+    return out
+
+def spk_segments(f, a0, b0, ppl, words, w, h):
+    """[a0,b0] (timp master) -> {'segs': [{a, b, spk: 0|1|None, 'who': [cx0, cx1]}], 'rel': ...} sau None cand nu se poate stabili sigur cine vorbeste.
+    spk = 0 (omul din stanga) / 1 (dreapta) / None (amandoi sau neclar -> ramane cadrul larg / split). words = [(txt, start, end)] in timp master."""
+    P = sorted([p for p in (ppl or []) if p.get('fh')], key=lambda p: -p.get('sc', 0))[:2]
+    if len(P) < 2 or min(p.get('sc', 0) for p in P) < 0.25: return None
+    P = sorted(P, key=lambda p: p['cx'])
+    if (P[1]['cx'] - P[0]['cx']) < 0.25: return None
+    A = spk_activity(f, a0, b0 - a0, P, w, h)
+    if A is None: return None
+    t, act = A; N = len(t); k5 = np.ones(5) / 5
+    sm = np.stack([np.convolve(np.pad(act[:, k], 2, mode='edge'), k5, mode='valid') for k in (0, 1)], 1)
+    nrm_ = sm / (np.percentile(sm, 90, axis=0) + 1e-3)               # fiecare om dupa propria lui scala (guri mai mici / mai mari)
+    spch = np.zeros(N, bool)
+    for wd in words:
+        if wd[2] < a0 or wd[1] > b0: continue
+        i0 = max(0, int((wd[1] - 0.1 - a0) * SPK_R)); i1 = min(N, int((wd[2] + 0.1 - a0) * SPK_R) + 1); spch[i0:i1] = True
+    ns, nq = int(spch.sum()), int((~spch).sum())
+    if ns < 15: return None
+    if nq >= 8:   # miscarea gurii trebuie sa creasca cand se vorbeste (altfel detectorul nu e de incredere)
+        rel = max(float(sm[spch, k].mean() / (sm[~spch, k].mean() + 1e-3)) for k in (0, 1))
+        if rel < 1.2: print(f'vorbitor: miscarea gurii nu urmareste vorbirea (raport {rel:.2f}), raman pe cadrul larg', flush=True); return None
+    else:
+        rel = 0.0
+        if float(np.std(nrm_[:, 0] - nrm_[:, 1])) < 0.25: return None
+    lab = []
+    for i in range(N):
+        hi, lo = float(nrm_[i].max()), float(nrm_[i].min())
+        lab.append(int(np.argmax(nrm_[i])) if (spch[i] and hi >= 0.30 and hi >= 1.35 * lo) else None)
+    vt = []                                                          # vot majoritar pe 0,9 s: un cadru izolat nu schimba vorbitorul
+    for i in range(N):
+        win = [x for x in lab[max(0, i - 4):i + 5] if x is not None]
+        vt.append((0 if win.count(0) >= win.count(1) else 1) if len(win) >= 3 and abs(win.count(0) - win.count(1)) >= 2 else None)
+    cur = None
+    for i in range(N):                                               # neclar = ramane vorbitorul de dinainte
+        if vt[i] is None: vt[i] = cur
+        else: cur = vt[i]
+    nxt = None
+    for i in range(N - 1, -1, -1):
+        if vt[i] is None: vt[i] = nxt
+        else: nxt = vt[i]
+    if all(v is None for v in vt): return None
+    runs = _runs_of(vt); mn = int(SPK_MIN * SPK_R)
+    while len(runs) > 1:                                             # run-urile prea scurte se lipesc de vecinul mai lung
+        k = min(range(len(runs)), key=lambda q: runs[q][1] - runs[q][0])
+        if runs[k][1] - runs[k][0] >= mn: break
+        nb = [q for q in (k - 1, k + 1) if 0 <= q < len(runs)]; q = max(nb, key=lambda z: runs[z][1] - runs[z][0])
+        lo_, hi_ = min(k, q), max(k, q); runs[lo_:hi_ + 1] = [[runs[lo_][0], runs[hi_][1], runs[q][2]]]
+        runs = _merge_same(runs)
+    # replici foarte rapide (ping-pong): 3+ run-uri la rand sub 2,6 s -> amandoi in cadru
+    sec = [(r[1] - r[0]) / SPK_R for r in runs]; i = 0
+    while i < len(runs):
+        j = i
+        while j < len(runs) and sec[j] < 2.6: j += 1
+        if j - i >= 3:
+            for q in range(i, j): runs[q][2] = None
+            i = j
+        else: i += 1
+    runs = _merge_same(runs)
+    bt = [a0] + [a0 + r[0] / SPK_R for r in runs[1:]] + [b0]
+    ws = sorted(x[1] for x in words)                                  # taietura cade chiar pe primul cuvant al noului vorbitor (-0,12 s)
+    for q in range(1, len(bt) - 1):
+        near = [x for x in ws if abs(x - bt[q]) <= 0.6]
+        if near: bt[q] = min(near, key=lambda x: abs(x - bt[q])) - 0.12
+        bt[q] = max(bt[q - 1] + 1.0, min(bt[q], b0 - 1.0))
+    segs = [{'a': round(bt[q], 2), 'b': round(bt[q + 1], 2), 'spk': runs[q][2]} for q in range(len(runs)) if bt[q + 1] - bt[q] >= 0.5]
+    return {'segs': segs, 'rel': round(rel, 2), 'who': [P[0], P[1]]}
+
+def _merge_same(runs):
+    out = []
+    for r in runs:
+        if out and out[-1][2] == r[2]: out[-1][1] = r[1]
+        else: out.append(list(r))
+    return out
+
+# ---------------- Reactie: continutul NU include camera (camera in colt peste joc = nu se vede in panoul de jos) ----------------
+def avoid_cam(cnt, cam, w, h):
+    """dreptunghiul continutului (bbox-ul zonei care se misca) poate cuprinde si camera daca ea sta intr-un colt al jocului. Daca da, alegem cea mai mare
+    portiune de continut care NU atinge camera (stanga / dreapta / deasupra / dedesubt de ea). -> dreptunghi relativ, tot {x,y,w,h}"""
+    if not cnt or not cam: return cnt
+    rx, ry, rw, rh = cnt['x'] * w, cnt['y'] * h, cnt['w'] * w, cnt['h'] * h
+    pd = 0.015 * max(cam['w'] * w, cam['h'] * h); cx0, cy0, cx1, cy1 = cam['x'] * w - pd, cam['y'] * h - pd, (cam['x'] + cam['w']) * w + pd, (cam['y'] + cam['h']) * h + pd
+    ix = max(0.0, min(rx + rw, cx1) - max(rx, cx0)); iy = max(0.0, min(ry + rh, cy1) - max(ry, cy0))
+    if ix * iy < 0.02 * (cx1 - cx0) * (cy1 - cy0): return cnt           # camera e in afara continutului
+    A = OW / (OH * 0.58)                                                    # forma panoului de continut (aprox.)
+    def cover(a, b): return min(a, b * A) * min(a, b * A) / A               # aria ferestrei care umple panoul (cover) dintr-un dreptunghi a x b
+    opts = [(rx, ry, max(0.0, cx0 - rx), rh), (cx1, ry, max(0.0, rx + rw - cx1), rh), (rx, ry, rw, max(0.0, cy0 - ry)), (rx, cy1, rw, max(0.0, ry + rh - cy1))]
+    base = cover(rw, rh); best = None
+    for (x, y, bw, bh) in opts:
+        if bw < 0.2 * w or bh < 0.25 * h: continue
+        sc = cover(bw, bh)
+        if best is None or sc > best[0]: best = (sc, x, y, bw, bh)
+    if best is None or best[0] < 0.30 * base: return cnt                   # ar ramane prea putin continut: lasam ca inainte
+    _, x, y, bw, bh = best
+    print(f'continut: camera era in dreptunghi, continutul taiat la {bw / w:.2f}x{bh / h:.2f}', flush=True)
+    return {'x': round(x / w, 4), 'y': round(y / h, 4), 'w': round(bw / w, 4), 'h': round(bh / h, 4)}

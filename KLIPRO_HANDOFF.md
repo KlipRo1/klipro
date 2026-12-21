@@ -1,5 +1,5 @@
 # KLIPRO v3 — document de predare (pentru un chat nou)
-**Versiune:** 2026-12-19 (klipro35). Încarcă acest fișier + zip-ul și spune: „Citește KLIPRO_HANDOFF.md și continuă proiectul de aici.”
+**Versiune:** 2026-12-21 (klipro37). Încarcă acest fișier + zip-ul și spune: „Citește KLIPRO_HANDOFF.md și continuă proiectul de aici.”
 
 ## 1. Utilizatorul
 Român, scrie informal, iPhone 12 + laptop foarte slab (nimic greu local). Vrea răspunsuri scurte în română, pași clari de instalare, cost zero, fără emoji/SFX/„AI slop”, doar 1080p, fără cookies YouTube (doar rezervă). Face clipping pentru campanii cu reguli. Decide detaliile mărunte singur (anunță pe scurt ce a ales). Nu lăsa tokenul/cheile să ajungă în chat. Testează înainte să livrezi și spune ce n-ai putut verifica.
@@ -83,3 +83,20 @@ Alte: QC dintr-o singura decodare (sunet + cadre negre), master mai curat (crf 2
 - Site: camPlan memorat (nu se recalculeaza la fiecare cadru), panou de stiluri mult mai usor (fara 20 de previzualizari), cache sw `klipro35`.
 **Testat in sandbox:** react_scan + react_segs pe video sintetic (dreptunghi exact, 2 pauze gasite), randare react (stack/full/pop-out/swap/fara cam/auto), 7 stiluri de subtitrari prin ASS, UI Playwright (Generare, constructor, editor: stack/full/pop, taburi Stil/Subtitrari, payload publish).
 **NETESTAT:** pe stream-uri reale (detectia continutului/pauzelor/camerei), YuNet, timpi pe GitHub, iPhone real, fonturile Lilita/Righteous (descarcate in runner).
+
+
+## klipro36 (Auto: cadrul urmareste vorbitorul | Reactie: camera nu mai apare in continut)
+- **Auto, podcast / interviu cu 2 oameni departati** (scene `wide`/`split` cu `n==2`): `vision.spk_segments` urmareste cine vorbeste = miscarea gurii (patrat 64x64 pe fiecare fata, 10 cadre/s, miscarea frunții scazuta) + cuvintele din transcript (doar cand se vorbeste); vot pe 0,9 s, minim 1,8 s pe vorbitor, taietura pe primul cuvant al noului vorbitor (-0,12 s), replici foarte rapide (3+ sub 2,6 s) sau neclar = ramane cadrul larg / split. Cand vorbeste clar unul: scena `crop` 9:16 pe el (`spk`, `tr` = traiectoria lui). Verificare de incredere: miscarea gurii trebuie sa creasca in timpul vorbirii (raport >= 1,2), altfel nu se foloseste (comportamentul vechi). Dezactivare: `spk: false` in job. `pipeline.apply_speaker`, `person_tr`; `tidy_scenes` nu mai uneste scene cu `spk` diferit.
+- **Reactie**: `vision.avoid_cam` - daca dreptunghiul continutului cuprinde camera (camera in colt peste joc), continutul se taie la cea mai mare portiune fara camera (stanga/dreapta/sus/jos de ea). Se aplica si pop-out-ului (foloseste acelasi `cnt`). Nu s-a schimbat nimic in editor.js (citeste `cnt` din prep.json).
+- `ai.py`: promptul de alegere are reguli noi pentru podcast / interviu / vlog.
+- Fisiere schimbate: vision.py, pipeline.py, ai.py, KLIPRO_HANDOFF.md.
+**Testat in sandbox:** spk_segments pe video sintetic (2 fete, gura care se misca pe rand: taieturi la 9,08 s si 17,08 s, corecte), avoid_cam (camera in colt jos-stanga si dreapta-sus), apply_speaker + tidy_scenes, randare cu scene `crop` pe vorbitor (1080x1920, fiecare cadru pe omul care vorbeste).
+**NETESTAT:** pe podcasturi reale (miscarea gurii la fete mici / profil / mana la gura), pe stream-uri reale, pe GitHub. Pop-out ramane mereu jos. Fara comutator in UI pentru vorbitor.
+
+
+## klipro37 (Reactie: ecran plin pe om DOAR cand clipul e oprit de tot + pop-out animat)
+- **Problema:** miscare mica in clip era luata drept „pauza", deci omul aparea pe ecran plin cat clipul inca mergea. Acum `vision.react_scan` mai decodeaza si la 8 cadre/s si `_frozen_runs` gaseste doar pauzele REALE (cadru identic): sub ~0,1% din pixeli se schimba (prag adaptiv la zgomot, max 0,15%), diferenta medie < 0,2; clipiri scurte (buton/cursor) nu rup pauza daca cadrele de dinainte/dupa sunt la fel; fiecare bucata >= 1 s trebuie sa aiba primul si ultimul cadru la fel. Minim `FRZ_MIN = 1.4 s`. Rezultat in `scan['frz']`; `react_segs` face segment `full` doar cand pauza are si >= 3 cuvinte (omul vorbeste). Prep-urile vechi (fara `frz`) se comporta ca inainte. Daca detectia nu gaseste nicio pauza, ramane `stack` (esec sigur).
+- **Pop-out:** `rp` = `auto` (clipul oprit sta jos in card pe tot segmentul; intra la +0,15 s) | `ref` (doar cand spune uite/asta/clipul) | `off`. `always` (vechi) = `auto`. Card = clipul (cadrul oprit) cu chenar rosu + umbra moale, un singur RGBA (`pop_files` -> `pm_*.png` masca, `pb_*.png` cadru cu umbra). Animatie: intra 0,30 s de la 80% cu revenire usoara + urca 44 px + aparitie 0,2 s; iese 0,22 s micsorandu-se 12% + coborand 34 px + dispare 0,2 s (`render.pop_anim` = `popAnim` din editor.js; ffmpeg `scale eval=frame` + `overlay` cu centru fix).
+- Fisiere schimbate: vision.py, render.py, pipeline.py (print + rp), js/editor.js, js/app.js, sw.js (cache klipro37), KLIPRO_HANDOFF.md.
+**Testat in sandbox:** video sintetic (miscare mare / miscare lenta 40 px/s / 2 pauze, una cu un buton care clipeste 0,3 s), cu si fara zgomot (sigma 1,5 si 3, x264): doar pauzele reale = `frz`, miscarea lenta NU; randare react cu 2 treceri pe ecran plin si pop-out animat (verificat cadru cu cadru: intrare, stat, iesire); sintaxa JS/Python.
+**NETESTAT:** stream-uri reale (pragul de pauza pe zgomot real de captura, playere cu overlay mare la pauza), GitHub real, iPhone real, previzualizarea animatiei in editor pe Safari.
