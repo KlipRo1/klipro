@@ -164,7 +164,7 @@ def norm_style(st):
 
 def chain(i, sb, lab, w, h, cw, X, S):
     """filtrele unei scene: crop (plin), wide (tot cadrul + blur) sau two (split sus/jos)"""
-    tr = f"movie=seg{i}.mp4:seek_point={max(0, sb['a'] - 0.5):.3f}:streams=dv[m{lab}];[m{lab}]trim=start={sb['a']:.4f}:end={sb['b']:.4f},setpts=PTS-STARTPTS,"
+    tr = f"movie=seg{i}.mp4:seek_point={max(0, sb['a'] - 0.5):.3f}:streams=dv[m{lab}];[m{lab}]trim=start={sb['a']:.4f}:end={sb['b']:.4f},setpts=PTS-STARTPTS," + (f"fps={S['ofps']:.5f}," if S.get('ofps') else '')
     mode, par = sb['mode']
     if mode == 'camfull':   # omul de la camera pe ecran plin; optional clipul apare jos ca pop-out (card rotunjit cu chenar rosu)
         fp, pops, pp = par['fp'], par.get('pops') or [], par.get('pp')
@@ -199,13 +199,31 @@ def chain(i, sb, lab, w, h, cw, X, S):
         return tr + f"scale={OW}:-2:flags=lanczos,pad={OW}:{OH}:0:(oh-ih)/2:color=black,setsar=1[{lab}];"
     return tr + f"crop={cw}:{h}:'{X}':0,scale={OW}:{OH}:flags=lanczos,setsar=1[{lab}];"
 
-def fgraph(i, a, b, subs, w, h, cw, Xf, S, lvl=0):
-    p = f"movie=seg{i}.mp4:seek_point={max(0, a - 0.5):.3f}:streams=da[ma];[ma]atrim=start={a:.4f}:end={b:.4f},asetpts=PTS-STARTPTS,afade=t=in:d=0.01,afade=t=out:st={b - a - 0.01:.4f}:d=0.01[a0];"
+def pause_cuts(src, a, b, words):
+    """pauze de taiat in [a,b]: doar unde NU se vorbeste (gol > 0,7 s intre cuvinte) SI sunetul chiar e liniste (rasul/reactiile/muzica raman)"""
+    ws = sorted((s, e) for _, s, e in words if e > a and s < b)
+    if len(ws) < 5: return []
+    try: log = sp.run(['ffmpeg', '-v', 'info', '-ss', f'{a:.3f}', '-t', f'{b - a:.3f}', '-i', src, '-vn', '-af', 'silencedetect=noise=-32dB:d=0.6', '-f', 'null', '-'], capture_output=True, text=True, timeout=120).stderr
+    except Exception: return []
+    st = [float(x) + a for x in re.findall(r'silence_start: (-?[\d.]+)', log)]; en = [float(x) + a for x in re.findall(r'silence_end: (-?[\d.]+)', log)]
+    cuts = []
+    for (_, e0), (s1, _) in zip(ws, ws[1:]):
+        if s1 - e0 < 0.7: continue
+        for qs, qe in zip(st, en):
+            x = max(e0, qs) + 0.15; y = min(s1, qe) - 0.12
+            if y - x >= 0.35: cuts.append((x, y))
+    return cuts
+
+def fgraph(i, a, b, subs, w, h, cw, Xf, S, lvl=0, keep=None):
+    p = ''; keep = keep or [(a, b)]
+    for k, (x, y) in enumerate(keep):
+        p += f"movie=seg{i}.mp4:seek_point={max(0, x - 0.5):.3f}:streams=da[ma{k}];[ma{k}]atrim=start={x:.4f}:end={y:.4f},asetpts=PTS-STARTPTS,afade=t=in:d=0.012,afade=t=out:st={y - x - 0.012:.4f}:d=0.012[ak{k}];"
+    p += ''.join(f'[ak{k}]' for k in range(len(keep))) + (f'concat=n={len(keep)}:v=0:a=1[a0];' if len(keep) > 1 else 'anull[a0];')
     m = len(subs)
     for j, sb in enumerate(subs):
         p += chain(i, sb, 'v0' if m == 1 else f'u{j}', w, h, cw, Xf(sb) if sb['mode'][0] in ('one', 'two') else None, S)
     if m > 1: p += ''.join(f'[u{j}]' for j in range(m)) + f'concat=n={m}:v=1:a=0[v0];'
-    p += '[v0][a0]concat=n=1:v=1:a=1[vc][ac0];[ac0]' + ('loudnorm=I=-14:TP=-1.5:LRA=9,' if lvl == 0 else '') + 'aresample=48000[ac];'
+    p += '[v0][a0]concat=n=1:v=1:a=1[vc][ac0];[ac0]' + ('highpass=f=70,loudnorm=I=-14:TP=-1.5:LRA=9,' if lvl == 0 else '') + 'aresample=48000[ac];'
     return p + '[vc]' + (('eq=contrast=1.05:saturation=1.1,' if S.get('fx', True) else '') + 'unsharp=5:5:0.5' if lvl == 0 else 'null')
 
 def qc(f, D):
@@ -233,7 +251,8 @@ def build_clip(n, spec, src, pr, threads, quality='inalt', brolls=None, out=OUT)
     S = norm_style(spec.get('style')); w, h, fps, dur = pr; cw = min(w, int(h * 9 / 16) // 2 * 2)
     if os.path.lexists(f'seg{n}.mp4') and os.path.abspath(f'seg{n}.mp4') != os.path.abspath(src): os.remove(f'seg{n}.mp4')
     if not os.path.exists(f'seg{n}.mp4'): os.symlink(os.path.abspath(src), f'seg{n}.mp4')
-    sn = lambda t: round(t * fps) / fps
+    ofps = fps / 2 if fps > 31 and quality != 'maxim' else fps; S['ofps'] = ofps if ofps != fps else 0
+    sn = lambda t: round(t * ofps) / ofps
     a = sn(max(0.0, float(spec['a']))); b = sn(min(dur, float(spec['b']))); D = b - a
     if D < 3: raise RuntimeError('clip prea scurt')
     pan = None; note = []; lay = 'react' if spec.get('lay') == 'react' else 'auto'; blocks = None; yov = []; ins = []; nin = 1
@@ -286,9 +305,19 @@ def build_clip(n, spec, src, pr, threads, quality='inalt', brolls=None, out=OUT)
         if len(P_) == 1: return f'{P_[0][1]:.1f}'
         pts = [(max(0.0, tt - sb['a']), float(y)) for tt, y in P_]
         return xexpr(pts, f'{pts[0][1]:.1f}')
+    keep = [(a, b)]
+    if lay == 'auto' and not spec.get('broll') and spec.get('tight', True):
+        for x, y in pause_cuts(src, a, b, spec.get('words', [])):
+            x, y = sn(x), sn(y); l0, l1 = keep[-1]
+            if x - l0 >= 0.5 and l1 - y >= 0.5: keep[-1:] = [(l0, x), (y, l1)]
+    def T(t):   # timp in sursa (relativ la a) -> timp in clipul final, fara pauze
+        return sum(max(0.0, min(t + a, y) - x) for x, y in keep)
+    if len(keep) > 1:
+        D = sum(y - x for x, y in keep); note.append(f'{len(keep) - 1} pauze scurtate ({b - a - D:.1f} s)')
+        subs = [{**sb, 'a': max(sb['a'], x), 'b': min(sb['b'], y)} for x, y in keep for sb in subs if min(sb['b'], y) - max(sb['a'], x) >= 1.5 / ofps]
     words = [x for x in spec.get('words', []) if a - 0.15 <= x[1] and x[2] <= b + 0.2]
-    CW = [(u, max(0.0, s - a), min(D, e - a)) for u, s, e in words]; CW = [(u, s, e if e > s else s + 0.2) for u, s, e in CW]
-    splits = [(sb['a'] - a, sb['b'] - a) for sb in subs if sb['mode'][0] in ('two', 'panel')]
+    CW = [(u, max(0.0, s - a), min(D, e - a)) for u, s, e in words]; CW = [(u, T(s), T(e)) for u, s, e in CW]; CW = [(u, s, e if e > s else s + 0.2) for u, s, e in CW]
+    splits = [(T(sb['a'] - a), T(sb['b'] - a)) for sb in subs if sb['mode'][0] in ('two', 'panel')]
     hook = (spec.get('hook') or '').strip(); S['hook'] = bool(hook) and S.get('hook', True)
     open(f'c{n}.ass', 'w').write(ass({'hook': hook, 'keys': spec.get('keys', [])}, CW, D, splits, S))
     extra = ''; nb = 0; last = 'vb0'
@@ -299,14 +328,14 @@ def build_clip(n, spec, src, pr, threads, quality='inalt', brolls=None, out=OUT)
         extra += f"[{nb}:v]fps=30,trim=duration={rb - ra:.3f},setpts=PTS-STARTPTS+{ra:.3f}/TB,scale={OW}:{OH}:force_original_aspect_ratio=increase,crop={OW}:{OH},setsar=1[bk{nb}];[{last}][bk{nb}]overlay=enable='between(t,{ra:.3f},{rb:.3f})':eof_action=pass[vb{nb}];"; last = f'vb{nb}'
     def mk(lvl):
         """lvl 0 = complet | 1 = filtre simple (fara eq/unsharp/loudnorm, 2 fire) | 2 = ca 1, dar fara scene multiple/B-roll/subtitrari arse (ultima sansa)"""
-        sbs = subs if lvl < 2 else [{'a': a, 'b': b, 'mode': subs[0]['mode'] if subs[0]['mode'][0] not in ('two', 'panel', 'camfull') else ('wide', None)}]
-        fg = fgraph(n, a, b, sbs, w, h, cw, Xf, S, min(lvl, 1))
+        sbs = subs if lvl < 2 else [{'a': x, 'b': y, 'mode': subs[0]['mode'] if subs[0]['mode'][0] not in ('two', 'panel', 'camfull') else ('wide', None)} for x, y in keep]
+        fg = fgraph(n, a, b, sbs, w, h, cw, Xf, S, min(lvl, 1), keep)
         lv = last if lvl < 2 else 'vb0'
         fg += '[vb0];' + (extra if lvl < 2 else '') + '[' + lv + ']' + (f'ass=c{n}.ass:fontsdir=fonts' if lvl < 2 else 'null') + '[vo]'
         open(f'fg{n}.txt', 'w').write(fg)
         q = QUAL.get(quality, QUAL['inalt']) if lvl == 0 else QUAL['rapid']
         return ['ffmpeg', '-y', '-v', 'error', '-f', 'lavfi', '-i', 'anullsrc=d=0.1', *(ins if lvl < 2 else []), '-filter_complex_script', f'fg{n}.txt', '-map', '[vo]', '-map', '[ac]', '-c:v', 'libx264', *q,
-                '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-threads', str(threads if lvl == 0 else 2), '-movflags', '+faststart', '-c:a', 'aac', '-b:a', '160k', f'{out}/clip{n + 1}.mp4']
+                '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-threads', str(threads if lvl == 0 else 2), '-movflags', '+faststart', '-c:a', 'aac', '-b:a', '192k', f'{out}/clip{n + 1}.mp4']
     return {'n': n, 'D': D, 'h': h, 'cmd': mk(0), 'mk': mk, 'hook': hook, 'out': out, 'note': note}
 
 def _run(cmd, timeout=1200):

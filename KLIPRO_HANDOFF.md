@@ -100,3 +100,27 @@ Alte: QC dintr-o singura decodare (sunet + cadre negre), master mai curat (crf 2
 - Fisiere schimbate: vision.py, render.py, pipeline.py (print + rp), js/editor.js, js/app.js, sw.js (cache klipro37), KLIPRO_HANDOFF.md.
 **Testat in sandbox:** video sintetic (miscare mare / miscare lenta 40 px/s / 2 pauze, una cu un buton care clipeste 0,3 s), cu si fara zgomot (sigma 1,5 si 3, x264): doar pauzele reale = `frz`, miscarea lenta NU; randare react cu 2 treceri pe ecran plin si pop-out animat (verificat cadru cu cadru: intrare, stat, iesire); sintaxa JS/Python.
 **NETESTAT:** stream-uri reale (pragul de pauza pe zgomot real de captura, playere cu overlay mare la pauza), GitHub real, iPhone real, previzualizarea animatiei in editor pe Safari.
+
+
+## klipro38 (2026-12-28): nume Klips, stilul Auto se afiseaza "Clipping" (valoare interna tot auto), tutorial in Setari (js/tutorial.js), cache sw klipro38. Netestat pe iPhone. Urmeaza: optimizare Clipping + Reactie; apoi versiune de vandut (fiecare cu repo-urile si cheile lui).
+
+
+## klips39 (2026-12-28): finaluri de clip, hook-uri, avertismente
+- `moments.end_sentence`: finalul merge pana la capat de fraza (punctuatie sau pauza >= GAP_END 1,2 s) in limita lungimii max; altfel inapoi la ultima fraza incheiata. TAIL 0,45 s, fara sa intre in cuvantul urmator. Se aplica si pe scorul local. Inainte `min(e, s+hi)` putea taia un cuvant.
+- `moments.good_hooks`: scoate hook-uri > 10 cuvinte / 70 caractere, formule goale, copie a primei replici; MAJUSCULE -> normal.
+- Reguli neverificate (AI + verificare indisponibile) -> avertisment in `qc`. Campul `qc` se afiseaza acum in Stocare (inainte nu). Se pierde la re-randare din editor.
+- Versiune in Setari, cache klipro39.
+- Teste: moments.choose cu AI simulat si scor local; sintaxa py/js. Netestat: GitHub, iPhone, video real.
+- Ramas (patch 40): reactie, cadrare, subtitrari, viteza, editor, tutorial, stabilitate, butonul de raport.
+
+
+## klips40 (2026-12-28)
+- Reactie: `moments.loud` marcheaza in transcript replicile cu voce ridicata (percentila 90 si 1,5x mediana) pentru AI. Avertismente `react_warn` in `qc` (camera / continut negasit).
+- `js/extra.js`: atingi subtitrarea in editor = corectezi cuvintele (acelasi numar; salvat in `spec.fix`); buton raport fara chei in Setari.
+- NEVERIFICAT se pastreaza si la re-randare (`spec.unv`).
+- Ramas: detectia camerei/pauzelor, pop-out sus, cadrare Clipping, viteza, timpi limita/reincercari, editor, tutorial, pregatire vanzare.
+
+## klips41 (2026-12-28): pauze taiate, randare 60 fps mai usoara
+- `render.pause_cuts`: in Clipping (nu Reactie, nu cu B-roll) taie pauzele doar unde nu sunt cuvinte (gol > 0,7 s) SI silencedetect (-32 dB) confirma liniste. Subtitrarile/scenele se muta corect. Dezactivare: `spec.tight=false` (fara buton in UI). Editorul arata in previzualizare si pauzele; in clipul randat dispar.
+- Sursa > 31 fps iese la jumatate (60 -> 30), exceptie calitate `maxim`. Sunet: highpass 70 Hz + loudnorm -14, AAC 192k. Hook-ul de la Reactie coborat de la y=60 la 140 (nu intra sub butoanele aplicatiei). Cache sw klipro41.
+- Testat: video sintetic (auto/scene/fara taiere/reactie, si fallback). Netestat: GitHub, video real, iPhone.

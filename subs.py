@@ -77,7 +77,7 @@ def ass(c, CW, d, splits, S):
         return Y0
     if S.get('hook', True) and c.get('hook'):
         h = c['hook'].upper(); hd = st['hookd']; hc = bgr(st['hkc'], 'FFE600'); a = '{\\fad(120,300)\\move(540,345,540,300,0,260)\\fscx55\\fscy55\\t(0,200,\\fscx112\\fscy112)\\t(200,360,\\fscx100\\fscy100)}'
-        if S.get('hookcam'): a = '{\\an8\\pos(540,60)\\fad(120,300)\\fscx55\\fscy55\\t(0,200,\\fscx112\\fscy112)\\t(200,360,\\fscx100\\fscy100)}'   # sus, deasupra camerei: nu acopera fata
+        if S.get('hookcam'): a = '{\\an8\\pos(540,140)\\fad(120,300)\\fscx55\\fscy55\\t(0,200,\\fscx112\\fscy112)\\t(200,360,\\fscx100\\fscy100)}'   # sus, deasupra camerei: nu acopera fata
         elif not S.get('hooktop') and any(p_ <= 0.2 < q_ for p_, q_ in splits): a = '{\\an2\\pos(540,900)\\fad(120,300)\\fscx55\\fscy55\\t(0,200,\\fscx112\\fscy112)\\t(200,360,\\fscx100\\fscy100)}'
         if hd == 'neon': s += f"Dialogue: 8,{tm(0)},{tm(3.4)},G,,0,0,0,,{a[:-1]}\\1a&HFF&\\3c&H{hc}&\\bord10\\blur10}}{h}\n"
         s += f"Dialogue: 9,{tm(0)},{tm(3.4)},{'H' if hd == 'cutie' else 'G'},,0,0,0,,{a}{h}\n"
