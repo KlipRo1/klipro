@@ -353,7 +353,7 @@ def build_clip(n, spec, src, pr, threads, quality='inalt', brolls=None, out=OUT)
         sbs = subs if lvl < 2 else [{'a': x, 'b': y, 'mode': subs[0]['mode'] if subs[0]['mode'][0] not in ('two', 'panel', 'camfull') else ('wide', None)} for x, y in keep]
         fg = fgraph(n, a, b, sbs, w, h, cw, Xf, S, min(lvl, 1), keep)
         lv = last if lvl < 2 else 'vb0'
-        fg += '[vb0];' + (extra if lvl < 2 else '') + '[' + lv + ']' + (f'ass=c{n}.ass:fontsdir=fonts' if lvl < 2 else 'null') + '[vo]'
+        fg += '[vb0];' + (extra if lvl < 2 else '') + '[' + lv + ']' + ((NT.post(CW, D, spec.get('keys', [])) if lay == 'note' else '') + f'ass=c{n}.ass:fontsdir=fonts' if lvl < 2 else 'null') + '[vo]'
         open(f'fg{n}.txt', 'w').write(fg)
         q = QUAL.get(quality, QUAL['inalt']) if lvl == 0 else QUAL['rapid']
         return ['ffmpeg', '-y', '-v', 'error', '-f', 'lavfi', '-i', 'anullsrc=d=0.1', *(ins if lvl < 2 else []), '-filter_complex_script', f'fg{n}.txt', '-map', '[vo]', '-map', '[ac]', '-c:v', 'libx264', *q,

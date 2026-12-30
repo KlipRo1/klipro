@@ -35,8 +35,9 @@ def tone(f0, f1, d, g):
     return np.sin(2 * np.pi * np.cumsum(f) / SR) * env(n, .003) * g
 
 def sfx(total, ass):
-    y = np.zeros(total); W = whoosh(); P = tone(900, 420, .11, .16); H = tone(110, 48, .28, .28); T = tone(2600, 2200, .06, .07); last = -9
-    for l, h, m, s in re.findall(r'^Dialogue: ([34]),(\d+):(\d+):([\d.]+),', open(ass).read(), re.M):
+    txt = open(ass, encoding='utf-8').read(); k = .8 + (sum(txt.encode()) % 9) / 20
+    y = np.zeros(total); W = whoosh(); P = tone(900 * k, 420 * k, .11, .16); H = tone(110 * k, 48 * k, .28, .28); T = tone(2600 * k, 2200 * k, .06, .07); last = -9
+    for l, h, m, s in re.findall(r'^Dialogue: ([34]),(\d+):(\d+):([\d.]+),', txt, re.M):
         t = int(h) * 3600 + int(m) * 60 + float(s)
         for snd, off in (((H, 0), (P, 0), (W, -.16)) if l == '4' else ((T, 0),)):
             if l == '4' and t - last < 1.2 and snd is not P: continue

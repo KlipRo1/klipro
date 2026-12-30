@@ -135,3 +135,7 @@ Alte: QC dintr-o singura decodare (sunet + cadre negre), master mai curat (crf 2
 - Notițe -> Motion (id intern 'note'). motion.py: Demucs (instalat la prima randare Motion) + afftdn + SFX sintetizate, după QC.
 - find_cam încearcă 4 fețe; scor local în ordonarea momentelor; 'voce ridicată' și la Clipping.
 - NETESTAT: Demucs, GitHub real, filmări reale.
+
+## klips44
+- note.py rescris: Motion = om 9:16 + scene big/card/cerc/X (paleta si ordinea difera pe clip), zoom+vigneta+granulatie (NT.post); SFX cu ton diferit pe clip.
+- Ramas: interfata tip aplicatie, editor fara lag, previzualizare Motion in editor, eventual HyperFrames (Apache-2.0) pentru scene mai bogate.
