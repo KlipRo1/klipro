@@ -321,12 +321,6 @@ def build_clip(n, spec, src, pr, threads, quality='inalt', brolls=None, out=OUT)
         if len(P_) == 1: return f'{P_[0][1]:.1f}'
         pts = [(max(0.0, tt - sb['a']), float(y)) for tt, y in P_]
         return xexpr(pts, f'{pts[0][1]:.1f}')
-    if lay == 'note':
-        def ncx(sb):
-            if sb['mode'][0] != 'one': return None
-            v = [x for _, x in TXS.get(sb['mode'][1], [])]
-            return (sorted(v)[len(v) // 2] + cw / 2) / w if v else 0.5
-        subs = [{**sb, 'mode': ('note', ncx(sb))} for sb in subs]
     keep = [(a, b)]
     if lay in ('auto', 'note') and not spec.get('broll') and spec.get('tight', True):
         for x, y in pause_cuts(src, a, b, spec.get('words', [])):
@@ -341,7 +335,8 @@ def build_clip(n, spec, src, pr, threads, quality='inalt', brolls=None, out=OUT)
     CW = [(u, max(0.0, s - a), min(D, e - a)) for u, s, e in words]; CW = [(u, T(s), T(e)) for u, s, e in CW]; CW = [(u, s, e if e > s else s + 0.2) for u, s, e in CW]
     splits = [(T(sb['a'] - a), T(sb['b'] - a)) for sb in subs if sb['mode'][0] in ('two', 'panel')]
     hook = (spec.get('hook') or '').strip(); S['hook'] = bool(hook) and S.get('hook', True)
-    open(f'c{n}.ass', 'w').write(NT.ass(CW, D, spec.get('keys', []), hook if S['hook'] else '') if lay == 'note' else ass({'hook': hook, 'keys': spec.get('keys', [])}, CW, D, splits, S))
+    open(f'c{n}.ass', 'w').write(ass({'hook': hook, 'keys': spec.get('keys', [])}, CW, D, splits, S))
+    fxw = (CW, spec.get('keys', [])) if lay == 'note' else None
     extra = ''; nb = 0; last = 'vb0'
     for k, bi in enumerate([] if pan else spec.get('broll', [])):
         ra = max(0.0, float(bi['a']) - a); rb = min(D, float(bi['b']) - a); fn = (brolls or {}).get(k)
@@ -353,12 +348,12 @@ def build_clip(n, spec, src, pr, threads, quality='inalt', brolls=None, out=OUT)
         sbs = subs if lvl < 2 else [{'a': x, 'b': y, 'mode': subs[0]['mode'] if subs[0]['mode'][0] not in ('two', 'panel', 'camfull') else ('wide', None)} for x, y in keep]
         fg = fgraph(n, a, b, sbs, w, h, cw, Xf, S, min(lvl, 1), keep)
         lv = last if lvl < 2 else 'vb0'
-        fg += '[vb0];' + (extra if lvl < 2 else '') + '[' + lv + ']' + ((NT.post(CW, D, spec.get('keys', [])) if lay == 'note' else '') + f'ass=c{n}.ass:fontsdir=fonts' if lvl < 2 else 'null') + '[vo]'
+        fg += '[vb0];' + (extra if lvl < 2 else '') + '[' + lv + ']' + (f'ass=c{n}.ass:fontsdir=fonts' if lvl < 2 and lay != 'note' else 'null') + '[vo]'
         open(f'fg{n}.txt', 'w').write(fg)
         q = QUAL.get(quality, QUAL['inalt']) if lvl == 0 else QUAL['rapid']
         return ['ffmpeg', '-y', '-v', 'error', '-f', 'lavfi', '-i', 'anullsrc=d=0.1', *(ins if lvl < 2 else []), '-filter_complex_script', f'fg{n}.txt', '-map', '[vo]', '-map', '[ac]', '-c:v', 'libx264', *q,
                 '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-threads', str(threads if lvl == 0 else 2), '-movflags', '+faststart', '-c:a', 'aac', '-b:a', '192k', f'{out}/clip{n + 1}.mp4']
-    return {'n': n, 'D': D, 'h': h, 'cmd': mk(0), 'mk': mk, 'hook': hook, 'out': out, 'note': note, 'motion': lay == 'note'}
+    return {'n': n, 'D': D, 'h': h, 'cmd': mk(0), 'mk': mk, 'hook': hook, 'out': out, 'note': note, 'motion': fxw}
 
 def _run(cmd, timeout=1200):
     try: return sp.run(cmd, capture_output=True, text=True, timeout=timeout)
@@ -378,7 +373,10 @@ def encode_clip(bt):
                 _run(['ffmpeg', '-y', '-v', 'error', '-ss', '1.0', '-i', f, '-frames:v', '1', '-vf', 'scale=360:-2', '-q:v', '4', f'{o}/thumb{n + 1}.jpg'], 60)
                 if lvl: warn = warn + [f'randat cu setari simple (încercarea {lvl + 1})']
                 if bt.get('motion'):
-                    import motion; warn = warn + motion.audio(f, f'c{n}.ass')
+                    import motion, fx
+                    try: ev = fx.video(f, *bt['motion'])
+                    except Exception as e: ev = []; warn = warn + [f'Motion video nereușit: {str(e)[:120]}']
+                    warn = warn + motion.audio(f, ev)
                 return True, '', warn + bt.get('note', []), round(time.time() - t)
         print(f'clip {n + 1}: încercarea {lvl + 1} a picat ({why[:90]}), {"reîncerc cu setări mai simple" if lvl < 2 else "renunț"}', flush=True)
         for z in (f, f'{o}/thumb{n + 1}.jpg'):

@@ -34,19 +34,14 @@ def tone(f0, f1, d, g):
     n = int(d * SR); f = f1 + (f0 - f1) * np.exp(-np.arange(n) / (n / 6))
     return np.sin(2 * np.pi * np.cumsum(f) / SR) * env(n, .003) * g
 
-def sfx(total, ass):
-    txt = open(ass, encoding='utf-8').read(); k = .8 + (sum(txt.encode()) % 9) / 20
-    y = np.zeros(total); W = whoosh(); P = tone(900 * k, 420 * k, .11, .16); H = tone(110 * k, 48 * k, .28, .28); T = tone(2600 * k, 2200 * k, .06, .07); last = -9
-    for l, h, m, s in re.findall(r'^Dialogue: ([34]),(\d+):(\d+):([\d.]+),', txt, re.M):
-        t = int(h) * 3600 + int(m) * 60 + float(s)
-        for snd, off in (((H, 0), (P, 0), (W, -.16)) if l == '4' else ((T, 0),)):
-            if l == '4' and t - last < 1.2 and snd is not P: continue
-            i = max(0, int((t + off) * SR)); j = min(total, i + len(snd))
-            if j > i: y[i:j] += snd[:j - i]
-        if l == '4': last = t
+def sfx(total, ev):
+    y = np.zeros(total); S = {'whoosh': (whoosh(), -.16), 'hit': (tone(110, 48, .28, .24), 0), 'pop': (tone(900, 420, .11, .15), 0)}
+    for t, k in ev:
+        snd, off = S[k]; i = max(0, int((t + off) * SR)); j = min(total, i + len(snd))
+        if j > i: y[i:j] += snd[:j - i]
     return y
 
-def audio(f, ass):
+def audio(f, ev):
     """-> lista de avertismente"""
     warn = []; raw = run(['ffmpeg', '-v', 'error', '-i', f, '-vn', '-ac', '2', '-ar', str(SR), '-f', 'f32le', '-'])
     x = np.frombuffer(raw, np.float32).reshape(-1, 2)
@@ -56,7 +51,7 @@ def audio(f, ass):
         print('Demucs a picat:', repr(e)[:200], flush=True); warn.append('muzica NU a fost scoasă (doar zgomotul redus)')
     wav = f + '.wav'; tmp = f + '.tmp.mp4'
     try:
-        fx = sfx(len(x), ass)[:, None]
+        fx = sfx(len(x), ev)[:, None]
         run(['ffmpeg', '-y', '-v', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', '-af', 'highpass=f=70,afftdn=nr=10:nf=-45:tn=1,loudnorm=I=-15:TP=-2:LRA=9', '-ar', str(SR), wav], input=x[:len(fx)].astype(np.float32).tobytes())
         with wave.open(f + '.sfx.wav', 'wb') as o:
             o.setnchannels(1); o.setsampwidth(2); o.setframerate(SR); o.writeframes((np.clip(fx, -1, 1) * 32767).astype(np.int16).tobytes())

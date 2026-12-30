@@ -139,3 +139,6 @@ Alte: QC dintr-o singura decodare (sunet + cadre negre), master mai curat (crf 2
 ## klips44
 - note.py rescris: Motion = om 9:16 + scene big/card/cerc/X (paleta si ordinea difera pe clip), zoom+vigneta+granulatie (NT.post); SFX cu ton diferit pe clip.
 - Ramas: interfata tip aplicatie, editor fara lag, previzualizare Motion in editor, eventual HyperFrames (Apache-2.0) pentru scene mai bogate.
+
+## klipro45 (30 dec)
+Motion video = fx.py (cadre PIL/OpenCV + decupare RVM mobilenetv3 local, rvm.onnx din release GitHub). SFX = motion.py. NT/note.py nu mai e folosit la randare. SFX cerute de utilizator. De facut: interfata tip aplicatie, editor tip CapCut cu previzualizare Motion.
