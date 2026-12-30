@@ -9,7 +9,7 @@ const V=$('#vid'),CV=$('#cv'),cx=CV.getContext('2d',{alpha:false,desynchronized:
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),NI=(a,b)=>Math.round(a/b);
 /* ---------- stiluri de clip: Auto / Plin / Larg / Split / Reacție / Ilustrații ---------- */
 /* ---------- stiluri de clip: doar Auto si Reactie ---------- */
-const LAYS=[['auto','Auto','Decide singur'],['react','Reacție','Cameră + conținut']],LAYN=Object.fromEntries(LAYS.map(l=>[l[0],l[1]]));
+const LAYS=[['auto','Clipping','Decide singur'],['react','Reacție','Cameră + conținut'],['note','Notițe','Animații pe alb']],LAYN=Object.fromEntries(LAYS.map(l=>[l[0],l[1]]));
 const isPan=l=>l=='react';
 function layIc(k){const F='fill="currentColor"',O='fill="none" stroke="currentColor" stroke-width="1.6"',fr='<rect x="1.5" y="1.5" width="33" height="61" rx="5" '+O+'/>',pe=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}" ${F}/><path d="M${x-r*1.8} ${y+r*3.2}a${r*1.8} ${r*2.2} 0 0 1 ${r*3.6} 0z" ${F}/>`;
  const b={auto:'<path d="M18 17l3 9 9 3-9 3-3 9-3-9-9-3 9-3z" '+F+'/>',react:'<path d="M1.5 25h33" '+O+'/>'+pe(18,12,3.6)+'<rect x="7" y="30" width="22" height="26" rx="2" '+O+'/><path d="M16 39l6 4-6 4z" '+F+'/>'}[k];
@@ -57,8 +57,8 @@ function camPrev(){const c=$('#camv');if(!c||!V.videoWidth)return;const P=E.prep
  if(n){g.strokeStyle='#5DB7F2';g.lineWidth=2;g.setLineDash([7,5]);g.strokeRect(n.x*W,n.y*H,n.w*W,n.h*H);g.setLineDash([])}}
 function drawPanels(t){const sp=E.spec,P=E.prep,cpn=sp.lay=='react'?camPlanC(P,sp):null;if(cpn){const sg=rsegAt(t);if(sg&&sg.m=='full'){const fp=fullPlan(P,sp);if(fp){drawFull(fp,sg,t);return}}drawCamPanels(cpn);return}
  const W=CV.width,H=CV.height,ph=H/2,k=V.videoWidth/P.w,pl=pplPlan(P,sp),sw=!!sp.swap;drawPpl(sw?ph:0,t,pl,k,W,ph);drawScr(sw?0:ph,W,ph,sp.style)}
-function setLay(v){const sp=E.spec;sp.lay=v=='react'?'react':'auto';if(sp.lay=='auto')sp.scenes.forEach(s=>{s.mode=s.am||s.mode})}
-function defSpec(p){const sp=p.spec||{},st=sp.style||JSON.parse(L.style||'null')||LIB()[0];return{a:p.a,b:p.b,scenes:p.scenes.map(s=>({...s})),hook:sp.hook||(p.idea.hooks||[])[0]||p.idea.title||'',hi:0,style:fixStyle(st),broll:[],lay:(sp.lay||p.lay)=='react'?'react':'auto',swap:!!sp.swap,pz:sp.pz||1,px:sp.px??null,py:sp.py??null,cam:sp.cam||null,ch:sp.ch??null,cz:sp.cz??null,sx:sp.sx??null,sy:sp.sy??null,rs:sp.rs!==false,rp:sp.rp||'auto'}}
+function setLay(v){const sp=E.spec;sp.lay=v=='react'||v=='note'?v:'auto';if(sp.lay!='react')sp.scenes.forEach(s=>{s.mode=s.am||s.mode})}
+function defSpec(p){const sp=p.spec||{},st=sp.style||JSON.parse(L.style||'null')||LIB()[0];return{a:p.a,b:p.b,scenes:p.scenes.map(s=>({...s})),hook:sp.hook||(p.idea.hooks||[])[0]||p.idea.title||'',hi:0,style:fixStyle(st),broll:[],lay:['react','note'].includes(sp.lay||p.lay)?(sp.lay||p.lay):'auto',swap:!!sp.swap,pz:sp.pz||1,px:sp.px??null,py:sp.py??null,cam:sp.cam||null,ch:sp.ch??null,cz:sp.cz??null,sx:sp.sx??null,sy:sp.sy??null,rs:sp.rs!==false,rp:sp.rp||'auto'}}
 function interp(pts,t){if(!pts||!pts.length)return null;if(t<=pts[0][0])return pts[0][1];for(let i=1;i<pts.length;i++)if(t<=pts[i][0]){const[a,x]=pts[i-1],[b,y]=pts[i];return x+(y-x)*(t-a)/Math.max(1e-3,b-a)}return pts[pts.length-1][1]}
 function sceneAt(t){const sc=E.spec.scenes;return sc.find(s=>t>=s.a&&t<s.b)||(t<sc[0].a?sc[0]:sc[sc.length-1])}
 function cropCx(s,t){if(s.mx!=null)return s.mx;const v=interp(s.tr,t);return v==null?(s.cx??.5):v}
@@ -71,7 +71,7 @@ function draw(t){const W=CV.width,H=CV.height,vw=V.videoWidth,vh=V.videoHeight;i
  else if(s.mode=='split'&&s.fa){const[cw,ch]=twoCr(s.fa,P.w,P.h);for(let i=0;i<2;i++){const f=s.fa[i],tr=s.tr2&&s.tr2[i],c=tr&&tr.length?interp(tr,t):f[0]/P.w,x=clamp(c*P.w-cw/2,0,P.w-cw),y=clamp(f[1]-.42*ch,0,P.h-ch);cx.drawImage(V,x*k,y*k,cw*k,ch*k,0,i*H/2,W,H/2)}}
  else{const sw=vh*9/16,x=clamp(cropCx(s,t)*vw-sw/2,0,Math.max(0,vw-sw));cx.drawImage(V,x,0,Math.min(sw,vw),vh,0,0,W,H)}}
 function fitCv(){const w=Math.min(720,Math.max(360,Math.round($('#stg').clientWidth*(devicePixelRatio||1)/2)*2));if(CV.width!=w){CV.width=w;CV.height=Math.round(w*16/9/2)*2}cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high'}
-function regroup(){E.okey=null;E.redraw=1;const sp=E.spec,ws=E.prep.words.filter(w=>w[1]>=sp.a-.15&&w[2]<=sp.b+.2),mw=nst(sp.style).wpl;E.groups=[];let cur=[];
+function regroup(){E.okey=null;E.redraw=1;if(E.spec.fix)E.prep.words.forEach(w=>{const f=E.spec.fix[w[1]];if(f)w[0]=f});const sp=E.spec,ws=E.prep.words.filter(w=>w[1]>=sp.a-.15&&w[2]<=sp.b+.2),mw=nst(sp.style).wpl;E.groups=[];let cur=[];
  for(const w of ws){if(cur.length&&(cur.length>=mw||cur.reduce((a,z)=>a+z[0].length,0)+w[0].length>24)){E.groups.push(cur);cur=[]}cur.push(w)}if(cur.length)E.groups.push(cur)}
 function overlay(t){const sp=E.spec,st=sp.style,stg=$('#stg'),px=stg.clientWidth/1080,s=sceneAt(t),hk=$('#hkt'),sb=$('#sbt'),pan=isPan(sp.lay),cpn=sp.lay=='react'?camPlanC(E.prep,sp):null,sg=cpn?rsegAt(t):null,full=!!(sg&&sg.m=='full'),pp=full?popPlan(E.prep,sp):null,pv=full&&pp?popAt(t,sg,sp.rp||'auto'):null;
  const split=!full&&(s.mode=='split'||pan),seam=cpn?(sp.swap?cpn.Hp:cpn.Hc)/19.2:50,popY=pv?(pp.y-90)/19.2:0;
@@ -96,7 +96,7 @@ async function openEditor(en){document.body.classList.add('lock');$('#ed').class
  try{const pj=JSON.parse(await(await blob(en.files['prep.json'],en.id,'prep.json','application/json')).text());
   const pb=await blob(en.files['proxy.mp4'],en.id,'proxy.mp4','video/mp4',(g,l,t2)=>{$('#els').textContent=t2?`Eroare de rețea, reîncerc (${t2}/3)…`:`${(g/1e6).toFixed(1)}${l?' / '+(l/1e6).toFixed(1):''} MB`});
   let dr=null;try{dr=JSON.parse(L['d_'+en.id]||'null')}catch{}
-  E={pid:en.id,prep:pj,spec:dr||defSpec(pj),tab:null,t:pj.a,hist:[],hp:-1};E.spec.style=fixStyle(E.spec.style);Object.assign(E.spec,{cam:E.spec.cam||null,ch:E.spec.ch??null,cz:E.spec.cz??null,sx:E.spec.sx??null,sy:E.spec.sy??null,lay:E.spec.lay=='react'?'react':'auto',swap:!!E.spec.swap,pz:E.spec.pz||1,px:E.spec.px??null,py:E.spec.py??null,rs:E.spec.rs!==false,rp:E.spec.rp=='ref'||E.spec.rp=='off'?E.spec.rp:'auto'});E.spec.broll.forEach(b=>{b.img=new Image();b.img.src=b.th});
+  E={pid:en.id,prep:pj,spec:dr||defSpec(pj),tab:null,t:pj.a,hist:[],hp:-1};E.spec.style=fixStyle(E.spec.style);Object.assign(E.spec,{cam:E.spec.cam||null,ch:E.spec.ch??null,cz:E.spec.cz??null,sx:E.spec.sx??null,sy:E.spec.sy??null,lay:['react','note'].includes(E.spec.lay)?E.spec.lay:'auto',swap:!!E.spec.swap,pz:E.spec.pz||1,px:E.spec.px??null,py:E.spec.py??null,rs:E.spec.rs!==false,rp:E.spec.rp=='ref'||E.spec.rp=='off'?E.spec.rp:'auto'});E.spec.broll.forEach(b=>{b.img=new Image();b.img.src=b.th});
   $('#et').textContent=pj.idea.title;V.src=URL.createObjectURL(pb);await new Promise((ok,no)=>{V.onloadedmetadata=ok;V.onerror=()=>no(new Error('video'))});
   setRange();fitCv();V.currentTime=E.spec.a;regroup();E.sc=null;$('#el').classList.remove('s');$('#pp').textContent='▶';drawTabs();drawPanel();hpush();tlRender();thumbs();frame()}
  catch(e){$('#elt').textContent='Nu pot deschide editorul';$('#els').textContent=e.message+'. Dacă au trecut 48 h, apasă Înapoi și pregătește ideea din nou.'}}
@@ -140,7 +140,7 @@ const segs=(k,arr)=>`<div class="seg">${arr.map(a=>`<button data-a="${k}" data-v
 function drawPanel(){if(!E)return;const sp=E.spec,st=sp.style,pn=$('#pn'),ob=pn.querySelector('.shb'),or=pn.querySelector('.rail2'),top=ob?ob.scrollTop:0,rx0=or?or.scrollLeft:0;let h='';$('#ed').classList.toggle('pan',!!E.tab);if(!E.tab){pn.innerHTML='';return}
  if(E.tab=='stil'){const ss=(k,arr,cur)=>`<div class="seg">${arr.map(a=>`<button data-a="${k}" data-v="${a[0]}" class="${String(cur)==a[0]?'on':''}">${a[1]}</button>`).join('')}</div>`,sl=(r,v,mn,mx)=>`<input type="range" min="${mn}" max="${mx}" value="${Math.round(v)}" data-r="${r}">`;
   h=`<div class="rail2">${LAYS.map(l=>`<div class="lcd${sp.lay==l[0]?' on':''}" data-a="lay" data-v="${l[0]}">${layIc(l[0])}<b>${l[1]}</b><span>${l[2]}</span></div>`).join('')}</div>`;
-  if(sp.lay=='auto')h+='<small style="display:block">Auto alege singur, pe fiecare scenă, cadrul cel mai bun: plin pe om, larg (tot cadrul) sau split (doi oameni). Dacă o scenă e greșită, o schimbi din tabul Cadru.</small>';
+  if(sp.lay=='auto')h+='<small style="display:block">Clipping alege singur, pe fiecare scenă, cadrul cel mai bun: plin pe om, larg (tot cadrul) sau split (doi oameni). Dacă o scenă e greșită, o schimbi din tabul Cadru.</small>';
   else if(E.prep.w/E.prep.h<1.3)h+='<small style="display:block">Sursa e deja verticală, așa că Reacția nu se aplică.</small>';
   else{const cp=camPlan(E.prep,sp),rc=sp.cam||E.prep.cam,bc=camBase(),sgs=(E.prep.rsegs||[]).filter(x=>x.m=='full'),np=sgs.reduce((a,x)=>a+popList(x,sp.rp).length,0),cn=sp.cnt||E.prep.cnt;
    h+=`<label class="lbl">Ordine</label>${ss('swap',[['0','Cameră sus'],['1','Conținut sus']],+!!sp.swap)}`;
@@ -172,7 +172,7 @@ else if(E.tab=='cadru'||E.tab=='reframe'){const rf=E.tab=='reframe',s=sceneAt(E.
   h+='<small style="display:block;margin-top:8px">Imaginea înlocuiește video-ul, dar vocea continuă. În previzualizare vezi doar o poză; în clipul final e video.</small>'}
  else{h=`<div class="row"><div><small>Start</small><div class="row" style="margin-top:4px"><button data-a="tr" data-v="a_-1">−1s</button><button data-a="tr" data-v="a_1">+1s</button></div></div><div><small>Final</small><div class="row" style="margin-top:4px"><button data-a="tr" data-v="b_-1">−1s</button><button data-a="tr" data-v="b_1">+1s</button></div></div></div>
   <div class="row" style="margin-top:10px"><button data-a="tr" data-v="a_cur">Începe de la cursor</button><button data-a="tr" data-v="b_cur">Termină la cursor</button></div><small style="display:block;margin-top:10px">Durată: ${(sp.b-sp.a).toFixed(1)} s. Capetele se potrivesc singure pe cuvinte. Poți extinde clipul cu aproximativ 6 s față de ce a ales AI-ul, în ambele părți.</small>`}
- const TT={stil:['Stil clip','Auto sau Reacție'],hook:['Hook',''],sub:['Subtitrări','Stilul tău, salvat'],reframe:['Cadru scenă',''],cadru:['Poziție și scene',''],broll:['B-roll',''],taie:['Tăiere','']}[E.tab];
+ const TT={stil:['Stil clip','Clipping sau Reacție'],hook:['Hook',''],sub:['Subtitrări','Stilul tău, salvat'],reframe:['Cadru scenă',''],cadru:['Poziție și scene',''],broll:['B-roll',''],taie:['Tăiere','']}[E.tab];
  pn.innerHTML=`<div class="shh"><b>${TT[0]}</b><span>${TT[1]}</span></div><div class="shb">${h}</div><div class="shf"><button class="ghost" onclick="closePanel(0)">Anulează</button><button class="p" onclick="closePanel(1)">Aplică</button></div>`;pn.querySelector('.shb').scrollTop=top;const r2=pn.querySelector('.rail2');if(r2)r2.scrollLeft=rx0}
 function snapA(t){const w=E.prep.words.reduce((m,x)=>Math.abs(x[1]-t)<Math.abs(m[1]-t)?x:m,E.prep.words[0]||[0,t,t]);return Math.abs(w[1]-t)<.8?Math.max(0,w[1]-.15):t}
 function snapB(t){const w=E.prep.words.reduce((m,x)=>Math.abs(x[2]-t)<Math.abs(m[2]-t)?x:m,E.prep.words[0]||[0,t,t]);return Math.abs(w[2]-t)<.8?w[2]+.25:t}
