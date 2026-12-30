@@ -142,3 +142,25 @@ Alte: QC dintr-o singura decodare (sunet + cadre negre), master mai curat (crf 2
 
 ## klipro45 (30 dec)
 Motion video = fx.py (cadre PIL/OpenCV + decupare RVM mobilenetv3 local, rvm.onnx din release GitHub). SFX = motion.py. NT/note.py nu mai e folosit la randare. SFX cerute de utilizator. De facut: interfata tip aplicatie, editor tip CapCut cu previzualizare Motion.
+
+
+## klips46 (31 dec)
+Doar interfata: glass.css (alb-negru, liquid glass; blur numai pe antet si bara), js/ui.js (indicator animat pe bara/optiuni, reguli+calitate mutate in 'Mai multe optiuni'), accente rosii -> alb in app.css, sw klips46. Testat: Chromium ecran iPhone, fara date reale. Netestat: iPhone, GitHub. Ramas: reorganizare editor (unelte), previzualizare Motion, carduri Stocare.
+
+
+## klips47
+Generare in 3 carduri (js/ui.js), slider 1-20 clipuri, previzualizari animate de stil, culori (glass.css). clip.yml timeout 350 (de mutat in .github/workflows). Netestat: iPhone, run real cu 20 clipuri (timp, stocare ~40 MB/clip).
+
+
+## klips48
+Tema: negru-alb liquid glass, butoane rosii, umbre rosii subtile (utilizatorul nu a vrut culorile din klips47).
+
+## klips49 (31 dec) Motion v3
+- Scoasa decuparea fundalului (RVM). Grafica peste filmarea intreaga: slam, marker, frame, card, ring, count, broll; 6 teme rotite dupa indexul clipului; 5 tranzitii; motion blur; hook animat.
+- `agents/*.md` = 5 specialisti (module de cod, NU AI-uri separate); fx/motion citesc liniile din "Setari". `broll/` = fisierele utilizatorului, potrivite dupa nume.
+- Urca si folderele agents/ si broll/. clip.yml neschimbat.
+- Netestat: GitHub, video real, iPhone, Demucs. Ramas: previzualizare Motion in editor.
+
+## klips50 (31 dec) Motion: glow si fluiditate
+- fx.py: glow neon + gradient pe cuvantul mare, litera cu litera (ring/card), iesire lina la final de scena, particule, tranzitii noi sweep/spin. Setari: agents/vfx.md (glow, particule).
+- Testat doar pe video sintetic in sandbox. NETESTAT: GitHub, video real, iPhone, timpul de randare in plus.

@@ -25,20 +25,30 @@ def vocals(x):
     return v.numpy().T
 
 def env(n, a): return np.minimum(1, np.arange(n) / (a * SR)) * np.linspace(1, 0, n) ** 2
-def whoosh():
-    n = int(.32 * SR); z = np.random.default_rng(1).standard_normal(n); y = np.zeros(n); l = h = 0.0
-    for i in range(n):
-        k = .02 + .3 * np.sin(np.pi * i / n) ** 2; l += k * (z[i] - l); h += .02 * (l - h); y[i] = l - h
-    return y * np.sin(np.pi * np.arange(n) / n) ** 2 * .22
+def noise(d, seed, k):   # zgomot filtrat (medie alunecatoare)
+    n = int(d * SR); z = np.random.default_rng(seed).standard_normal(n + k); c = np.cumsum(z); return (c[k:] - c[:-k]) / k ** .5
+def whoosh(seed, d=.36):
+    n = int(d * SR); q = np.linspace(0, 1, n); s = np.sin(np.pi * q) ** 2
+    return (noise(d, seed, 60) * (1 - s) + noise(d, seed, 9) * s * .7) * s * .2
 def tone(f0, f1, d, g):
     n = int(d * SR); f = f1 + (f0 - f1) * np.exp(-np.arange(n) / (n / 6))
     return np.sin(2 * np.pi * np.cumsum(f) / SR) * env(n, .003) * g
 
 def sfx(total, ev):
-    y = np.zeros(total); S = {'whoosh': (whoosh(), -.16), 'hit': (tone(110, 48, .28, .24), 0), 'pop': (tone(900, 420, .11, .15), 0)}
+    y = np.zeros(total); r = np.random.default_rng(len(ev) * 7 + int(sum(t for t, _ in ev) * 100))
+    try: vol = float(re.search(r'^volum:\s*([\d.]+)', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'agents', 'sfx.md')).read(), re.M).group(1))
+    except Exception: vol = 1.0
+    click = noise(.02, 5, 2) * env(int(.02 * SR), .001)
+    boom = tone(150, 38, .6, .4); boom[:len(click)] += click * .15
+    g = noise(.2, 8, 3) * (np.sin(np.arange(int(.2 * SR)) * 2 * np.pi * 22 / SR) > 0) * .08
+    S = {'boom': (boom, 0), 'pop': (tone(900, 420, .1, .15), 0), 'tick': (tone(2200, 1800, .03, .09), 0),
+         'ding': (tone(1320, 1320, .5, .08) + tone(1980, 1980, .5, .04), 0), 'swish': (whoosh(3, .22), -.04),
+         'riser': (noise(.55, 4, 6) * np.linspace(0, 1, int(.55 * SR)) ** 3 * .12, 0), 'glitch': (g, -.05),
+         'shutter': (np.concatenate([click * .3, np.zeros(2400), click * .2]), -.03)}
     for t, k in ev:
-        snd, off = S[k]; i = max(0, int((t + off) * SR)); j = min(total, i + len(snd))
-        if j > i: y[i:j] += snd[:j - i]
+        snd, off = S[k] if k in S else (whoosh(int(r.integers(1000)), float(r.uniform(.3, .42))), -.18)
+        i = max(0, int((t + off) * SR)); j = min(total, i + len(snd))
+        if j > i: y[i:j] += snd[:j - i] * vol * r.uniform(.85, 1.1)
     return y
 
 def audio(f, ev):

@@ -336,7 +336,7 @@ def build_clip(n, spec, src, pr, threads, quality='inalt', brolls=None, out=OUT)
     splits = [(T(sb['a'] - a), T(sb['b'] - a)) for sb in subs if sb['mode'][0] in ('two', 'panel')]
     hook = (spec.get('hook') or '').strip(); S['hook'] = bool(hook) and S.get('hook', True)
     open(f'c{n}.ass', 'w').write(ass({'hook': hook, 'keys': spec.get('keys', [])}, CW, D, splits, S))
-    fxw = (CW, spec.get('keys', [])) if lay == 'note' else None
+    fxw = (CW, spec.get('keys', []), n, hook if S['hook'] else '') if lay == 'note' else None
     extra = ''; nb = 0; last = 'vb0'
     for k, bi in enumerate([] if pan else spec.get('broll', [])):
         ra = max(0.0, float(bi['a']) - a); rb = min(D, float(bi['b']) - a); fn = (brolls or {}).get(k)
