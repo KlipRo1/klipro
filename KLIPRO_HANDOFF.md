@@ -130,3 +130,8 @@ Alte: QC dintr-o singura decodare (sunet + cadre negre), master mai curat (crf 2
 - Stil nou lay=note "Notite" (note.py): fundal deschis, om in card, text kinetic; stilul de subtitrari ales nu se aplica aici; editorul NU are inca previzualizare.
 - Silero VAD (silero_vad.onnx + onnxruntime): pauzele nu se taie unde e voce.
 - Netestat: GitHub, iPhone, video real cu oameni.
+
+## klips43
+- Notițe -> Motion (id intern 'note'). motion.py: Demucs (instalat la prima randare Motion) + afftdn + SFX sintetizate, după QC.
+- find_cam încearcă 4 fețe; scor local în ordonarea momentelor; 'voce ridicată' și la Clipping.
+- NETESTAT: Demucs, GitHub real, filmări reale.

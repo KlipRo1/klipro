@@ -1,5 +1,6 @@
 # KLIPRO - de la audio la lista finala de momente: transcriere (Groq, rezerva: subtitrari YouTube), scor local, AI, verificare.
 import os, re, json, glob, time, subprocess as sp
+import numpy as np
 from concurrent.futures import ThreadPoolExecutor
 from common import C, J, Fatal, yt, prog, mark, CL
 import ai
@@ -105,20 +106,67 @@ def snap_words(c, Wc, SG, hi):
     if first and last and last[0][2] > first[1]: s, e = max(0.0, first[1] - 0.15), last[0][2] + 0.25
     c['start'], c['end'] = s, min(e, s + hi)
 
+END_P = re.compile(r'[.?!…]["”»)]*\s*$')
+GAP_END = 1.2      # pauza dupa care ideea nu mai continua
+TAIL = 0.45        # respiratie dupa ultimul cuvant
+def end_sentence(c, Wc, SG, lo, hi):
+    """finalul cade pe capat de fraza si nu depaseste lungimea maxima; altfel ramane cum era, dar pe capat de segment"""
+    s = c['start']; e = c['end']
+    seg = [x for x in SG if x[1] > s + 0.5]
+    if not seg: return
+    i = min(range(len(seg)), key=lambda k: abs(seg[k][1] - e))
+    j = i
+    while j + 1 < len(seg) and not END_P.search(seg[j][2]) and seg[j + 1][0] - seg[j][1] < GAP_END and seg[j + 1][1] - s <= hi: j += 1
+    end = seg[j][1]
+    if end - s > hi or not (END_P.search(seg[j][2]) or (j + 1 >= len(seg)) or seg[j + 1][0] - seg[j][1] >= GAP_END):
+        back = [x[1] for x in seg if END_P.search(x[2]) and lo - 5 <= x[1] - s <= hi]
+        if back: end = min(back, key=lambda t: abs(t - e))
+        elif end - s > hi: end = max([x[1] for x in seg if x[1] - s <= hi] or [s + hi])
+    ins = [w for w in Wc if s <= w[1] < end - 0.05]
+    if ins:
+        last = max(w[2] for w in ins)
+        nxt = min((w[1] for w in Wc if w[1] > ins[-1][1] + 0.01), default=last + 9)
+        end = max(last, min(last + TAIL, nxt - 0.03))
+    c['end'] = end
+
+# ---- hook-uri slabe
+BAD_HOOK = re.compile(r'nu o să[- ]?ți vină să crezi|nu vei crede|trebuie să vezi|uite ce s-a întâmplat|așteaptă până la final|șocant', re.I)
+def good_hooks(hooks, first):
+    out = []
+    for h in hooks:
+        if h.isupper(): h = h.capitalize()
+        k = [nrm(x) for x in h.split()]
+        if len(k) > 10 or len(h) > 70 or BAD_HOOK.search(h) or k == [nrm(x) for x in first[:len(k)]]: continue
+        if h not in out: out.append(h)
+    return out
+
 def _bag(c, Wc):
     return {nrm(w[0]) for w in Wc if c['start'] <= w[1] <= c['end'] and len(nrm(w[0])) > 3}
 def similar(c, d, Wc):
     """doua clipuri care spun aproape aceleasi cuvinte (aceeasi idee repetata) -> al doilea cade"""
     a, b = _bag(c, Wc), _bag(d, Wc)
     return len(a) >= 12 and len(b) >= 12 and len(a & b) / max(1, min(len(a), len(b))) > 0.6
-def choose(W, SG, n, lo, hi, rules):
+def loud(audio, SG):
+    """indicii segmentelor cu voce clar mai tare decat de obicei (ras, surpriza, nervi), calculat local"""
+    try:
+        raw = sp.run(['ffmpeg', '-v', 'error', '-i', audio, '-vn', '-ac', '1', '-ar', '4000', '-f', 's16le', '-'], capture_output=True, check=True, timeout=600).stdout
+        x = np.frombuffer(raw, np.int16).astype(np.float32)
+        r = [float(np.sqrt(np.mean(x[int(a * 4000):int(b * 4000)] ** 2))) if int(a * 4000) < min(len(x), int(b * 4000)) else 0.0 for a, b, _ in SG]
+        lim = max(np.percentile(r, 90), np.median(r) * 1.5)
+        return {i for i, v in enumerate(r) if v > lim}
+    except Exception as e:
+        print('volum indisponibil:', str(e)[:100], flush=True); return set()
+
+def choose(W, SG, n, lo, hi, rules, audio=None):
     """cere AI-ului principal momentele, apoi: valideaza, taie exact pe cuvinte, scoate dublurile. -> max n clipuri (dict), cele mai bune primele"""
+    hot = {lines_of([SG[i]])[0] for i in loud(audio, SG)} if audio else set()
     total = W[-1][2]; Wc = [w for w in W if not is_fill(w[0])]
     full = lines_of(SG); long_ = total > float(J.get('chunk_s', 2400)) * 1.8 or sum(len(x) + 1 for x in full) > 60_000
     if long_:   # transcript lung: AI-ul primeste doar ferestrele preselectate local (mult mai putine token-uri, aceeasi calitate pe momentele bune)
         lines = []
         for c in local_windows(SG, n * 4, lo, hi): lines += lines_of(SG, c['start'] - 15, c['end'] + 8) + ['--']
     else: lines = full
+    lines = [l + ' (voce ridicată)' if l in hot else l for l in lines]
     try: raw, who = ai.select(lines, n, lo, hi, rules, total); print('alegere momente:', who, len(raw), flush=True)
     except Exception as e:
         print('AI indisponibil pentru alegere, scor local:', str(e)[:160], flush=True); raw = local_windows(SG, n, lo, hi); who = 'local'
@@ -131,16 +179,18 @@ def choose(W, SG, n, lo, hi, rules):
             if c['end'] - c['start'] < lo - 5: continue
             try: refine_bounds(SG, c, lo)
             except Exception as e_: print('limite:', e_, flush=True)
+        end_sentence(c, Wc, SG, lo, hi)
         if any(min(c['end'], d['end']) - max(c['start'], d['start']) > 0.3 * min(c['end'] - c['start'], d['end'] - d['start']) for d in out): continue
         if any(similar(c, d, Wc) for d in out): print('scos (repetitiv):', str(c.get('title'))[:50], flush=True); continue
         hooks = [noemo(h) for h in (c.get('hooks') or ([c['hook']] if c.get('hook') else [])) if isinstance(h, str) and noemo(h)][:3]
-        c['title'] = noemo(c.get('title')) or (hooks[0] if hooks else 'Clip'); c['hooks'] = hooks or [c['title'][:60]]
+        c['title'] = noemo(c.get('title')) or (hooks[0] if hooks else 'Clip'); c['hooks'] = good_hooks(hooks, [w[0] for w in Wc if w[1] >= c['start'] - 0.05][:12]) or [c['title'][:60]]
         c['keys'] = [x for x in (c.get('keys') or []) if isinstance(x, str)][:10]; c['why'] = str(c.get('why') or c.get('reason') or '')[:200]
         c['score'] = round(float(c.get('score') or 0), 1)
         c['text'] = ' '.join(w[0] for w in Wc if c['start'] <= w[1] <= c['end']); c['desc'] = noemo(c.get('desc'))[:400]
         out.append(c)
     good = [c for c in out if c['score'] >= 5.5]   # scor sub 5.5 = slab; il pastram doar daca altfel nu ar mai ramane clipuri
     if who != 'local' and len(good) >= min(n, 2): out = good
+    out.sort(key=lambda c: -(c['score'] + 0.2 * lscore(SG, c['start'], c['end'])))
     return out[:n + 3], who
 
 def finalize(cands, n, rules):
@@ -157,6 +207,9 @@ def finalize(cands, n, rules):
         if not keep: raise Fatal('rules', 'Niciun moment nu respectă regulile campaniei')
         cands = keep
     except Fatal: raise
-    except Exception as e: print('verificare indisponibila (clipurile raman):', str(e)[:140], flush=True)
+    except Exception as e:
+        print('verificare indisponibila (clipurile raman):', str(e)[:140], flush=True)
+        if rules:
+            for c in cands: c['unv'] = 'NEVERIFICAT: regulile campaniei nu au putut fi verificate'
     for c in cands: c.setdefault('desc', '')
     return cands[:n]

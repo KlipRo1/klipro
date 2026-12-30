@@ -184,12 +184,25 @@ def _runs_peaks(fr, lo, hi, thr, seed, k=8):
     top = [p for _, p in sorted(grp, reverse=True)[:k]]; near = [p for _, p in sorted(grp, key=lambda g: abs(g[1] - seed))[:4]]
     return list(dict.fromkeys(top + near))
 def find_cam(f, dur, w, h, ppl):
+    """incearca primele 4 fete (nu doar prima); camera de streamer sta de obicei lipita de margini"""
+    best = None
+    for i, p in enumerate((ppl or [])[:4]):
+        c = _find_cam(f, dur, w, h, [p])
+        if not c: continue
+        edge = (c['x'] < .02) + (c['y'] < .02) + (c['x'] + c['w'] > .98) + (c['y'] + c['h'] > .98)
+        sc = c['conf'] + .08 * edge
+        if best is None or sc > best[0]: best = (sc, i, c)
+    if not best: return None
+    ppl.insert(0, ppl.pop(best[1]))
+    return best[2]
+
+def _find_cam(f, dur, w, h, ppl):
     """Gaseste camera (facecam) ca dreptunghi static: marginile ei raman la fel in tot clipul, jocul din jur se schimba.
     Pornim de la fata stabila (ppl[0]) si cautam in 4 directii liniile statice lungi; alegem dreptunghiul cu marginile cele mai continue.
     -> {x, y, w, h, conf} relativ la (w, h) sau None (atunci se foloseste taierea dupa fata)"""
     if not ppl or w / h < 1.3 or dur < 4: return None
     try:
-        sw = 960; sh = int(h * sw / w) // 2 * 2; n = 10; step = max(1.5, (dur - 1) / (n + 1))
+        sw = 960; sh = int(h * sw / w) // 2 * 2; n = 18; step = max(1.5, (dur - 1) / (n + 1))
         raw = sp.run(['ffmpeg', '-v', 'error', '-ss', '0.5', '-i', f, '-vf', f'fps=1/{step:.3f},scale={sw}:{sh}:flags=area,format=gray', '-frames:v', str(n), '-f', 'rawvideo', '-'], capture_output=True, timeout=240).stdout
         fs = sw * sh; N = len(raw) // fs
         if N < 5: return None

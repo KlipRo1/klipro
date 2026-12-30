@@ -196,6 +196,7 @@ REGULI DE TĂIERE (cele mai importante):
 NU ALEGE: începuturi slabe (salut, „deci", „ok", „și", confirmări scurte, întrebări la care răspunsul lipsește), introduceri, reclame, „abonați-vă", mulțumiri, încheieri, digresiuni, pauze lungi, momente fără sens de sine stătătoare.
 PODCAST / INTERVIU / VLOG: alege momente unde se înțelege singur cine și ce spune (întrebarea intră în clip doar dacă fără ea răspunsul nu are sens); preferă o poveste sau o opinie dusă până la capăt în locul schimburilor scurte de replici; la vlog preferă momentele cu emoție, surpriză sau o concluzie clară.
 VARIETATE: fiecare clip alt subiect sau alt unghi. Fără clipuri care repetă aceeași idee. Fără suprapuneri.
+METODĂ: găsește întâi de 3 ori mai multe momente decât trebuie, din tot videoclipul (nu doar început), notează fiecare pe hook, miză și payoff, apoi păstrează doar cele mai tari. „(voce ridicată)" = indiciu de râs sau surpriză.
 Valoare reală: răspuns la o întrebare, opinie tăioasă, poveste, cifră concretă, moment amuzant sau emoționant, energie în voce.
 Reguli de campanie (clipul NU are voie să le încalce, nici în hook): {rules or 'nu există'}
 

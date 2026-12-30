@@ -177,7 +177,7 @@ def generate():
     mark('descarcare_audio', T)
     prog(12, 'Transcriu în română'); T = time.time(); W, SG = moments.transcribe(audio); mark('transcriere', T)
     if not W: raise Fatal('groq', 'transcript gol')
-    prog(38, 'AI alege cele mai bune momente'); T = time.time(); cands, who = moments.choose(W, SG, N, LO, HI, rules, audio if J.get('lay') == 'react' else None)
+    prog(38, 'AI alege cele mai bune momente'); T = time.time(); cands, who = moments.choose(W, SG, N, LO, HI, rules, audio)
     if not cands: raise Fatal('ai', 'AI-ul nu a găsit momente potrivite')
     prog(48, 'Verific regulile și scriu descrierile'); cands = moments.finalize(cands, N, rules)
     if C.get('pexels') and who != 'local':

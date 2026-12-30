@@ -358,7 +358,7 @@ def build_clip(n, spec, src, pr, threads, quality='inalt', brolls=None, out=OUT)
         q = QUAL.get(quality, QUAL['inalt']) if lvl == 0 else QUAL['rapid']
         return ['ffmpeg', '-y', '-v', 'error', '-f', 'lavfi', '-i', 'anullsrc=d=0.1', *(ins if lvl < 2 else []), '-filter_complex_script', f'fg{n}.txt', '-map', '[vo]', '-map', '[ac]', '-c:v', 'libx264', *q,
                 '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-threads', str(threads if lvl == 0 else 2), '-movflags', '+faststart', '-c:a', 'aac', '-b:a', '192k', f'{out}/clip{n + 1}.mp4']
-    return {'n': n, 'D': D, 'h': h, 'cmd': mk(0), 'mk': mk, 'hook': hook, 'out': out, 'note': note}
+    return {'n': n, 'D': D, 'h': h, 'cmd': mk(0), 'mk': mk, 'hook': hook, 'out': out, 'note': note, 'motion': lay == 'note'}
 
 def _run(cmd, timeout=1200):
     try: return sp.run(cmd, capture_output=True, text=True, timeout=timeout)
@@ -377,6 +377,8 @@ def encode_clip(bt):
             if not bad:
                 _run(['ffmpeg', '-y', '-v', 'error', '-ss', '1.0', '-i', f, '-frames:v', '1', '-vf', 'scale=360:-2', '-q:v', '4', f'{o}/thumb{n + 1}.jpg'], 60)
                 if lvl: warn = warn + [f'randat cu setari simple (încercarea {lvl + 1})']
+                if bt.get('motion'):
+                    import motion; warn = warn + motion.audio(f, f'c{n}.ass')
                 return True, '', warn + bt.get('note', []), round(time.time() - t)
         print(f'clip {n + 1}: încercarea {lvl + 1} a picat ({why[:90]}), {"reîncerc cu setări mai simple" if lvl < 2 else "renunț"}', flush=True)
         for z in (f, f'{o}/thumb{n + 1}.jpg'):
