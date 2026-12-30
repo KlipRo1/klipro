@@ -9,7 +9,7 @@ const V=$('#vid'),CV=$('#cv'),cx=CV.getContext('2d',{alpha:false,desynchronized:
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),NI=(a,b)=>Math.round(a/b);
 /* ---------- stiluri de clip: Auto / Plin / Larg / Split / Reacție / Ilustrații ---------- */
 /* ---------- stiluri de clip: doar Auto si Reactie ---------- */
-const LAYS=[['auto','Clipping','Decide singur'],['react','Reacție','Cameră + conținut'],['note','Notițe','Animații pe alb']],LAYN=Object.fromEntries(LAYS.map(l=>[l[0],l[1]]));
+const LAYS=[['auto','Clipping','Decide singur'],['react','Reacție','Cameră + conținut'],['note','Motion','Grafică + doar voce']],LAYN=Object.fromEntries(LAYS.map(l=>[l[0],l[1]]));
 const isPan=l=>l=='react';
 function layIc(k){const F='fill="currentColor"',O='fill="none" stroke="currentColor" stroke-width="1.6"',fr='<rect x="1.5" y="1.5" width="33" height="61" rx="5" '+O+'/>',pe=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}" ${F}/><path d="M${x-r*1.8} ${y+r*3.2}a${r*1.8} ${r*2.2} 0 0 1 ${r*3.6} 0z" ${F}/>`;
  const b={auto:'<path d="M18 17l3 9 9 3-9 3-3 9-3-9-9-3 9-3z" '+F+'/>',react:'<path d="M1.5 25h33" '+O+'/>'+pe(18,12,3.6)+'<rect x="7" y="30" width="22" height="26" rx="2" '+O+'/><path d="M16 39l6 4-6 4z" '+F+'/>'}[k];
