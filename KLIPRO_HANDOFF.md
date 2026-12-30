@@ -124,3 +124,9 @@ Alte: QC dintr-o singura decodare (sunet + cadre negre), master mai curat (crf 2
 - `render.pause_cuts`: in Clipping (nu Reactie, nu cu B-roll) taie pauzele doar unde nu sunt cuvinte (gol > 0,7 s) SI silencedetect (-32 dB) confirma liniste. Subtitrarile/scenele se muta corect. Dezactivare: `spec.tight=false` (fara buton in UI). Editorul arata in previzualizare si pauzele; in clipul randat dispar.
 - Sursa > 31 fps iese la jumatate (60 -> 30), exceptie calitate `maxim`. Sunet: highpass 70 Hz + loudnorm -14, AAC 192k. Hook-ul de la Reactie coborat de la y=60 la 140 (nu intra sub butoanele aplicatiei). Cache sw klipro41.
 - Testat: video sintetic (auto/scene/fara taiere/reactie, si fallback). Netestat: GitHub, video real, iPhone.
+
+
+## klips42 (2026-12-30)
+- Stil nou lay=note "Notite" (note.py): fundal deschis, om in card, text kinetic; stilul de subtitrari ales nu se aplica aici; editorul NU are inca previzualizare.
+- Silero VAD (silero_vad.onnx + onnxruntime): pauzele nu se taie unde e voce.
+- Netestat: GitHub, iPhone, video real cu oameni.

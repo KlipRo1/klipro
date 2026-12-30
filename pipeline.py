@@ -109,7 +109,7 @@ def prepare_clip(idea, words, out, pid, seg):
         if x - ed[-1] >= 0.6: ed.append(x)
     ed.append(b0); ed2 = []
     for x, y in zip(ed, ed[1:]): ed2 += [x] + [z for z in vision.runs(smp, a0, x, y) if z - x >= 0.6 and y - z >= 0.6]
-    ed = ed2 + [b0]; scenes = []; lay = 'react' if J.get('lay') == 'react' else 'auto'; ppl = vision.people(smp, a0, w, h); fa_g = fa_of(smp)
+    ed = ed2 + [b0]; scenes = []; lay = J.get('lay') if J.get('lay') in ('react', 'note') else 'auto'; ppl = vision.people(smp, a0, w, h); fa_g = fa_of(smp)
     T_c = time.time(); cam = vision.find_cam(f, dur, w, h, ppl); print('camera exactă:', cam if cam else 'negăsită (stilul Reacție taie după față)', f'[{time.time() - T_c:.1f}s]', flush=True)
     for x, y in zip(ed, ed[1:]):
         S_ = [smp[j] for j in range(len(smp)) if x <= a0 + j / 3 < y]; md = vision.decide(S_, w, h, cw, layout)
@@ -150,12 +150,18 @@ def prepare_clip(idea, words, out, pid, seg):
     wl = [[x[0], round(x[1] - s0, 2), round(x[2] - s0, 2)] for x in words if idea['start'] - 8 <= x[1] <= idea['end'] + 8 and x[1] - s0 < dur + 1]
     prep = {'v': 2, 'pid': pid, 'aid': JOB, 'idea': idea, 'w': w, 'h': h, 'fps': fps, 'dur': round(dur, 2), 't0': round(s0, 2), 'cw': cw, 'a': round(idea['start'] - s0, 2), 'b': round(idea['end'] - s0, 2), 'words': wl, 'scenes': scenes, 'broll': br, 'src_h': h, 'lay': lay, 'ppl': ppl, 'fa': fa_g, 'cam': cam, 'cnt': cnt, 'rsegs': rsegs}
     st = {**R.BASE, **(J.get('style') or {}), 'hook': bool(J.get('hook', True)), 'subs': bool(J.get('subs', True)), 'blur': bool(J.get('blur', True)), 'fx': bool(J.get('fx', True))}
-    prep['spec'] = {'hook': idea['hooks'][0], 'style': st, 'lay': lay, 'swap': bool(J.get('swap')), 'pz': 1, 'rs': bool(J.get('rs', True)), 'rp': J.get('rp') if J.get('rp') in ('auto', 'ref', 'off') else 'auto'}   # 'always' (vechi) = auto   # exact ce s-a randat; editorul porneste de aici
+    prep['spec'] = {'unv': idea.get('unv'), 'hook': idea['hooks'][0], 'style': st, 'lay': lay, 'swap': bool(J.get('swap')), 'pz': 1, 'rs': bool(J.get('rs', True)), 'rp': J.get('rp') if J.get('rp') in ('auto', 'ref', 'off') else 'auto'}   # 'always' (vechi) = auto   # exact ce s-a randat; editorul porneste de aici
     json.dump(prep, open(out + '/prep.json', 'w'), ensure_ascii=False); unit(out, pid, 'prep')
     return prep
+def react_warn(prep):
+    if prep['spec'].get('lay') != 'react': return []
+    cam = prep.get('cam')
+    if not cam: return ['Reacție: camera nu a fost găsită; reglează în Editor > Stil']
+    if not prep.get('cnt'): return ['Reacție: conținutul nu a fost delimitat; verifică încadrarea']
+    return []
 def spec_of(prep):
     i = prep['idea']
-    return {'a': prep['a'], 'b': prep['b'], 'scenes': prep['scenes'], 'words': prep['words'], 'hook': prep['spec']['hook'], 'keys': i.get('keys', []), 'style': prep['spec']['style'], 'broll': [],
+    return {'unv': prep['spec'].get('unv'), 'a': prep['a'], 'b': prep['b'], 'scenes': prep['scenes'], 'words': prep['words'], 'hook': prep['spec']['hook'], 'keys': i.get('keys', []), 'style': prep['spec']['style'], 'broll': [],
             'lay': prep['spec'].get('lay', 'auto'), 'swap': prep['spec'].get('swap', False), 'pz': prep['spec'].get('pz', 1), 'ppl': prep.get('ppl') or [], 'cam': prep.get('cam'), 'cnt': prep.get('cnt'), 'rsegs': prep.get('rsegs') or [], 'rs': prep['spec'].get('rs', True), 'rp': prep['spec'].get('rp', 'auto')}
 
 # ======================= GENERATE =======================
@@ -171,7 +177,7 @@ def generate():
     mark('descarcare_audio', T)
     prog(12, 'Transcriu în română'); T = time.time(); W, SG = moments.transcribe(audio); mark('transcriere', T)
     if not W: raise Fatal('groq', 'transcript gol')
-    prog(38, 'AI alege cele mai bune momente'); T = time.time(); cands, who = moments.choose(W, SG, N, LO, HI, rules)
+    prog(38, 'AI alege cele mai bune momente'); T = time.time(); cands, who = moments.choose(W, SG, N, LO, HI, rules, audio if J.get('lay') == 'react' else None)
     if not cands: raise Fatal('ai', 'AI-ul nu a găsit momente potrivite')
     prog(48, 'Verific regulile și scriu descrierile'); cands = moments.finalize(cands, N, rules)
     if C.get('pexels') and who != 'local':
@@ -192,7 +198,7 @@ def generate():
         try:
             ok, why, warn, secs = R.encode_clip(bt); print(f'clip {i + 1}: {"ok" if ok else "EȘUAT " + why[:80]} în {secs}s', flush=True)
             if ok:
-                meta = [{'file': f'clip{i + 1}.mp4', 'pid': prep['pid'], 'title': c['title'], 'hook': prep['spec']['hook'], 'desc': c.get('desc', ''), 'reason': c.get('why', ''), 'score': c['score'], 'dur': round(bt['D'], 1), 'src_h': bt['h'], 'qc': warn, 'video': vtitle}]
+                meta = [{'file': f'clip{i + 1}.mp4', 'pid': prep['pid'], 'title': c['title'], 'hook': prep['spec']['hook'], 'desc': c.get('desc', ''), 'reason': c.get('why', ''), 'score': c['score'], 'dur': round(bt['D'], 1), 'src_h': bt['h'], 'qc': ([c['unv']] if c.get('unv') else []) + react_warn(prep) + warn, 'video': vtitle}]
                 json.dump(meta, open(cdir + '/meta.json', 'w'), ensure_ascii=False); unit(cdir, f'{JOB}_c{i}', 'clips'); publish(pdir, cdir)
                 with lk: ready[0] += 1
             else:
@@ -284,7 +290,7 @@ def render_mode():
             else: fails.append({'title': bt['ttl'], 'why': why[:200]})
     mark('randare', T5)
     if not ok: raise Fatal('render', 'control calitate: ' + '; '.join(f['why'] for f in fails)[:240])
-    meta = [{'file': f'clip{bt["n"] + 1}.mp4', 'pid': bt['pid'], 'title': bt['spec'].get('title', ''), 'hook': bt['hook'], 'desc': bt['spec'].get('desc', ''), 'reason': bt['spec'].get('title', ''), 'score': bt['spec'].get('score', 0), 'dur': round(bt['D'], 1), 'src_h': bt['h'], 'qc': warn} for bt, warn in ok]
+    meta = [{'file': f'clip{bt["n"] + 1}.mp4', 'pid': bt['pid'], 'title': bt['spec'].get('title', ''), 'hook': bt['hook'], 'desc': bt['spec'].get('desc', ''), 'reason': bt['spec'].get('title', ''), 'score': bt['spec'].get('score', 0),  'dur': round(bt['D'], 1), 'src_h': bt['h'], 'qc': ([bt['spec']['unv']] if bt['spec'].get('unv') else []) + warn} for bt, warn in ok]
     json.dump(meta, open(rd + '/meta.json', 'w'), ensure_ascii=False); unit(rd, JOB, 'clips'); prog(97, 'Salvez în stocare'); publish(rd)
     return {'n': len(ok), 'failed': fails, 'workers': WK, 'cpu': ncpu, 'clip_s': secs}
 

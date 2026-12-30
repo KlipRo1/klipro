@@ -4,6 +4,7 @@ import os, re, json, time, cv2, numpy as np, subprocess as sp
 from common import OW, OH, OUT, Fatal
 from vision import two_crops, xf2, xexpr
 from subs import ass
+import note as NT
 
 QUAL = {  # calitate: toate 1080x1920; difera doar compresia si viteza
     'rapid': ['-preset', 'veryfast', '-crf', '21', '-maxrate', '8M', '-bufsize', '16M'],
@@ -166,6 +167,7 @@ def chain(i, sb, lab, w, h, cw, X, S):
     """filtrele unei scene: crop (plin), wide (tot cadrul + blur) sau two (split sus/jos)"""
     tr = f"movie=seg{i}.mp4:seek_point={max(0, sb['a'] - 0.5):.3f}:streams=dv[m{lab}];[m{lab}]trim=start={sb['a']:.4f}:end={sb['b']:.4f},setpts=PTS-STARTPTS," + (f"fps={S['ofps']:.5f}," if S.get('ofps') else '')
     mode, par = sb['mode']
+    if mode == 'note': return tr + 'null[' + lab + 'x];' + NT.vf(f'{lab}x', lab, par, w, h)
     if mode == 'camfull':   # omul de la camera pe ecran plin; optional clipul apare jos ca pop-out (card rotunjit cu chenar rosu)
         fp, pops, pp = par['fp'], par.get('pops') or [], par.get('pp')
         s = tr + 'null[' + lab + 'x];'
@@ -199,6 +201,20 @@ def chain(i, sb, lab, w, h, cw, X, S):
         return tr + f"scale={OW}:-2:flags=lanczos,pad={OW}:{OH}:0:(oh-ih)/2:color=black,setsar=1[{lab}];"
     return tr + f"crop={cw}:{h}:'{X}':0,scale={OW}:{OH}:flags=lanczos,setsar=1[{lab}];"
 
+def speech(src, a, b):
+    """Silero VAD (MIT, ~2 MB, pe CPU, zero credite): [(timp, probabilitate voce)]; lista goala daca nu merge"""
+    try:
+        import onnxruntime as ort
+        o = ort.SessionOptions(); o.intra_op_num_threads = 1
+        m = ort.InferenceSession(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'silero_vad.onnx'), o, providers=['CPUExecutionProvider'])
+        raw = sp.run(['ffmpeg', '-v', 'error', '-ss', f'{a:.3f}', '-t', f'{b - a:.3f}', '-i', src, '-vn', '-ac', '1', '-ar', '16000', '-f', 'f32le', '-'], capture_output=True, timeout=120).stdout
+        x = np.frombuffer(raw, np.float32); st = np.zeros((2, 1, 128), np.float32); ctx = np.zeros(64, np.float32); out = []
+        for i in range(0, len(x) - 511, 512):
+            c = np.concatenate([ctx, x[i:i + 512]])[None]; p, st = m.run(None, {'input': c, 'state': st, 'sr': np.array(16000, np.int64)}); ctx = c[0, -64:]; out.append((a + i / 16000, float(p[0, 0])))
+        return out
+    except Exception as e:
+        print('VAD indisponibil', repr(e)[:80], flush=True); return []
+
 def pause_cuts(src, a, b, words):
     """pauze de taiat in [a,b]: doar unde NU se vorbeste (gol > 0,7 s intre cuvinte) SI sunetul chiar e liniste (rasul/reactiile/muzica raman)"""
     ws = sorted((s, e) for _, s, e in words if e > a and s < b)
@@ -206,12 +222,12 @@ def pause_cuts(src, a, b, words):
     try: log = sp.run(['ffmpeg', '-v', 'info', '-ss', f'{a:.3f}', '-t', f'{b - a:.3f}', '-i', src, '-vn', '-af', 'silencedetect=noise=-32dB:d=0.6', '-f', 'null', '-'], capture_output=True, text=True, timeout=120).stderr
     except Exception: return []
     st = [float(x) + a for x in re.findall(r'silence_start: (-?[\d.]+)', log)]; en = [float(x) + a for x in re.findall(r'silence_end: (-?[\d.]+)', log)]
-    cuts = []
+    cuts = []; vp = speech(src, a, b)
     for (_, e0), (s1, _) in zip(ws, ws[1:]):
         if s1 - e0 < 0.7: continue
         for qs, qe in zip(st, en):
             x = max(e0, qs) + 0.15; y = min(s1, qe) - 0.12
-            if y - x >= 0.35: cuts.append((x, y))
+            if y - x >= 0.35 and not any(p > 0.5 for t, p in vp if x <= t <= y): cuts.append((x, y))
     return cuts
 
 def fgraph(i, a, b, subs, w, h, cw, Xf, S, lvl=0, keep=None):
@@ -255,7 +271,7 @@ def build_clip(n, spec, src, pr, threads, quality='inalt', brolls=None, out=OUT)
     sn = lambda t: round(t * ofps) / ofps
     a = sn(max(0.0, float(spec['a']))); b = sn(min(dur, float(spec['b']))); D = b - a
     if D < 3: raise RuntimeError('clip prea scurt')
-    pan = None; note = []; lay = 'react' if spec.get('lay') == 'react' else 'auto'; blocks = None; yov = []; ins = []; nin = 1
+    pan = None; note = []; lay = spec.get('lay') if spec.get('lay') in ('react', 'note') else 'auto'; blocks = None; yov = []; ins = []; nin = 1
     if lay == 'react':   # „Reactie": camera + continut lipite; cand omul vorbeste (continutul sta pe loc) = ecran plin pe el (+ pop-out)
         pan = {'kind': 'react', 'swap': bool(spec.get('swap')), 'pl': ppl_plan(spec.get('ppl'), w, h, spec), 'fps': fps}
         if spec.get('cam') and w / h >= 1.3:
@@ -305,8 +321,14 @@ def build_clip(n, spec, src, pr, threads, quality='inalt', brolls=None, out=OUT)
         if len(P_) == 1: return f'{P_[0][1]:.1f}'
         pts = [(max(0.0, tt - sb['a']), float(y)) for tt, y in P_]
         return xexpr(pts, f'{pts[0][1]:.1f}')
+    if lay == 'note':
+        def ncx(sb):
+            if sb['mode'][0] != 'one': return None
+            v = [x for _, x in TXS.get(sb['mode'][1], [])]
+            return (sorted(v)[len(v) // 2] + cw / 2) / w if v else 0.5
+        subs = [{**sb, 'mode': ('note', ncx(sb))} for sb in subs]
     keep = [(a, b)]
-    if lay == 'auto' and not spec.get('broll') and spec.get('tight', True):
+    if lay in ('auto', 'note') and not spec.get('broll') and spec.get('tight', True):
         for x, y in pause_cuts(src, a, b, spec.get('words', [])):
             x, y = sn(x), sn(y); l0, l1 = keep[-1]
             if x - l0 >= 0.5 and l1 - y >= 0.5: keep[-1:] = [(l0, x), (y, l1)]
@@ -319,7 +341,7 @@ def build_clip(n, spec, src, pr, threads, quality='inalt', brolls=None, out=OUT)
     CW = [(u, max(0.0, s - a), min(D, e - a)) for u, s, e in words]; CW = [(u, T(s), T(e)) for u, s, e in CW]; CW = [(u, s, e if e > s else s + 0.2) for u, s, e in CW]
     splits = [(T(sb['a'] - a), T(sb['b'] - a)) for sb in subs if sb['mode'][0] in ('two', 'panel')]
     hook = (spec.get('hook') or '').strip(); S['hook'] = bool(hook) and S.get('hook', True)
-    open(f'c{n}.ass', 'w').write(ass({'hook': hook, 'keys': spec.get('keys', [])}, CW, D, splits, S))
+    open(f'c{n}.ass', 'w').write(NT.ass(CW, D, spec.get('keys', []), hook if S['hook'] else '') if lay == 'note' else ass({'hook': hook, 'keys': spec.get('keys', [])}, CW, D, splits, S))
     extra = ''; nb = 0; last = 'vb0'
     for k, bi in enumerate([] if pan else spec.get('broll', [])):
         ra = max(0.0, float(bi['a']) - a); rb = min(D, float(bi['b']) - a); fn = (brolls or {}).get(k)
