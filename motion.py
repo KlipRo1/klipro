@@ -45,10 +45,24 @@ def sfx(total, ev):
          'ding': (tone(1320, 1320, .5, .08) + tone(1980, 1980, .5, .04), 0), 'swish': (whoosh(3, .22), -.04),
          'riser': (noise(.55, 4, 6) * np.linspace(0, 1, int(.55 * SR)) ** 3 * .12, 0), 'glitch': (g, -.05),
          'shutter': (np.concatenate([click * .3, np.zeros(2400), click * .2]), -.03)}
+    rng = np.random.default_rng(11)
+    def sil(d): return np.zeros(int(d * SR))
+    coin = np.concatenate([tone(1975, 1975, .07, .09), tone(2637, 2637, .3, .09)])
+    magic = sil(.65)
+    for j, hz in enumerate((1047, 1319, 1568, 2093)):
+        i = int(j * .08 * SR); n_ = tone(hz, hz, .35, .06); magic[i:i + len(n_)] += n_
+    n = int(.34 * SR); paper = noise(.34, 21, 2) * (rng.random(n) > .55) * np.sin(np.linspace(0, np.pi, n)) * .2
+    heart = sil(.45)
+    for i in (0, int(.2 * SR)): b = tone(95, 45, .18, .35); heart[i:i + len(b)] += b
+    S.update(coin=(coin, 0), magic=(magic, 0), paper=(paper, -.12), heart=(heart, 0), bubble=(tone(320, 960, .13, .16), 0),
+             type=(noise(.025, 31, 3) * env(int(.025 * SR), .001) * .12, 0), rise=(tone(1400, 260, .7, .08), 0),
+             thunder=(noise(.9, 41, 400) * env(int(.9 * SR), .02) * .16, 0))
+    try: V = {k: float(v) for k, v in re.findall(r'^(\w+):\s*([\d.]+)\s*$', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'agents', 'sfx.md'), encoding='utf-8').read(), re.M)}
+    except OSError: V = {}
     for t, k in ev:
         snd, off = S[k] if k in S else (whoosh(int(r.integers(1000)), float(r.uniform(.3, .42))), -.18)
         i = max(0, int((t + off) * SR)); j = min(total, i + len(snd))
-        if j > i: y[i:j] += snd[:j - i] * vol * r.uniform(.85, 1.1)
+        if j > i: y[i:j] += snd[:j - i] * vol * V.get(k, 1.0) * r.uniform(.85, 1.1)
     return y
 
 def audio(f, ev):

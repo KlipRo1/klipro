@@ -164,3 +164,15 @@ Tema: negru-alb liquid glass, butoane rosii, umbre rosii subtile (utilizatorul n
 ## klips50 (31 dec) Motion: glow si fluiditate
 - fx.py: glow neon + gradient pe cuvantul mare, litera cu litera (ring/card), iesire lina la final de scena, particule, tranzitii noi sweep/spin. Setari: agents/vfx.md (glow, particule).
 - Testat doar pe video sintetic in sandbox. NETESTAT: GitHub, video real, iPhone, timpul de randare in plus.
+
+## klips51 (31 dec) Motion: poveste cartoon + colaj
+- story.py (nou): carduri cartoon animate pe 13 teme (cuvinte cheie RO/EN, fara API), card jos pe piept; scene full-screen grid/paper/cream/navy (la 2 din 3 clipuri); tranzitie hartie rupta; SFX noi in motion.py, volume in agents/sfx.md.
+- Agenti noi (fisiere de reguli, nu AI separate): storyboard (are setari), personaj, decor, colaj, tranzitii.
+- Referinta: clip before/after marksoy (stil colaj). Scenele cu om decupat nu se fac (utilizatorul nu vrea decupare).
+- Testat pe video sintetic. NETESTAT: GitHub, video real (pozitia cardului fata de fata), iPhone, sunetul ascultat.
+
+## klips52 (31 dec) Motion kinetic (dupa referintele utilizatorului)
+- kinetic.py inlocuieste cardurile cartoon (story.py ramane, nefolosit): tipografie Poppins + DM Serif italic, ecrane pline (crem/cerc/accent), scena cu grila, tranzitii blur/flash. 3 palete dupa index. Setari: agents/kinetic.md.
+- Font nou fonts/Poppins-Bold.ttf (OFL). clip.yml neschimbat.
+- Colajele cu poze decupate/bani/obiecte din referinte NU se pot fara fisiere proprii (broll/) sau API.
+- Testat doar pe video sintetic/referinta in sandbox. NETESTAT: GitHub real, timp de randare.

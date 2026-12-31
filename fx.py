@@ -72,14 +72,25 @@ def plan(words, keys, D, idx=0):
             if kind == out[-1]['kind']: kind = order[(i + 1) % len(order)]
         out.append(dict(a=0 if not i else g[0][1], b=D if i == len(groups) - 1 else groups[i + 1][0][1], w=g, big=big, kind=kind, file=hit,
                         icon=icon_of(' '.join(x[0] for x in g)), tr=th[3][(i - 1) % len(th[3])] if i else None, th=th, side=1 if i % 2 else -1))
+    import kinetic; kinetic.assign(out, idx)
     return out
 
 def events(sc):
     ev = []
     for s in sc:
         a = s['a']; h = max(a, s['w'][s['big']][1]); k = s['kind']
-        if s['tr']: ev.append((a, {'rgb': 'glitch', 'shutter': 'shutter'}.get(s['tr'], 'whoosh')))
-        if k == 'slam': ev += [(max(0, h - .55), 'riser'), (h, 'boom')]
+        if k in ('type', 'solid', 'grid'):
+            if s['tr']: ev.append((a, 'whoosh'))
+            if k == 'type': ev.append((h, 'swish' if s['n'] % 2 else 'pop'))
+            elif k == 'solid': ev.append((h, 'ding'))
+            else: ev += [(a, 'boom'), (h, 'swish')]
+            continue
+        if s['tr']: ev.append((a, {'rgb': 'glitch', 'shutter': 'shutter', 'tear': 'paper'}.get(s['tr'], 'whoosh')))
+        if k == 'story':
+            ev += [(a + .05, 'bubble'), (a + .3, {'bani': 'coin', 'timp': 'tick', 'idee': 'magic', 'succes': 'magic', 'crestere': 'rise', 'frica': 'thunder', 'iubire': 'heart'}.get(s['topic'], 'pop'))]
+            if s['topic'] == 'bani': ev += [(a + .55, 'coin'), (a + .8, 'coin')]
+        elif k == 'full': ev += [(w[1], 'type') for w in s['w'] if w[1] < s['b']] + [(h, 'swish')]
+        elif k == 'slam': ev += [(max(0, h - .55), 'riser'), (h, 'boom')]
         elif k == 'count': ev += [(h + j * .09, 'tick') for j in range(8)] + [(h + .75, 'ding')]
         else: ev.append((h, {'marker': 'swish', 'ring': 'ding'}.get(k, 'pop')))
     return sorted(ev)
@@ -181,6 +192,10 @@ def scene(f, s, t, C):
     EXIT = ease((s['b'] - t)/.2)   # iesire lina inainte de scena urmatoare
     V = cfg_v; u = t - s['a']; acc, dark, serif, _ = s['th']; k = s['kind']; w = s['w'][s['big']]; tb = t - max(s['a'], w[1]); n = int(V.get('blur_esantioane', 5))
     word = w[0].strip('.,!?;:"…'); ts = C['ts']
+    if k in ('type', 'solid', 'grid'):
+        import kinetic; return kinetic.scene(f, s, t, C)
+    if k == 'full':
+        import story; return story.full(s, t, C)
     z = 1.01 + V.get('zoom', .06) * clamp(u / (s['b'] - s['a'] + .01))
     sh = max(0, 1 - tb/.3)**2 * 18 * V.get('shake', 1) if k == 'slam' and tb > 0 else 0
     f = zoom(f, z + sh/400, sh*math.sin(tb*85), sh*math.cos(tb*70))
@@ -194,13 +209,17 @@ def scene(f, s, t, C):
     if k == 'broll':
         g = media(s['file'], u, C)
         if g is not None: paste(f, rounded(g, 40, acc), lambda v: (W/2 + s['side']*W*(1 - spring(v)), 340, 1, 1), u, n)
+    if k == 'story':
+        import story
+        im = story.card(s['topic'], s['said'], u, s['topic'].upper(), len(s['w'])*7 + int(s['a']*10))
+        paste(f, im, lambda v: (W/2 + s['side']*W*(1 - spring(v)), 1130 + 9*math.sin(v*2.2), .76, 1), u, 3)
     if k == 'card' or (k == 'frame' and s['icon']):
         ic = C.get('ic') or C.setdefault('ic', icon(s['icon'] or 'bulb', acc))
         paste(f, ic, lambda v: (W/2 + s['side']*310, 560 + 14*math.sin(v*4), .7*spring(v), clamp(v*9)), tb, n)
     if k == 'ring' and tb > 0:
         d = ImageDraw.Draw(im := Image.new('RGBA', (900, 340))); d.arc((20, 20, 880, 320), -100, -100 + 390*ease(tb/.55), fill=acc + (255,), width=14)
         paste(f, im, lambda v: (W/2, 350, 1, 1), tb)
-    if tb > -.02:
+    if tb > -.02 and k != 'story':
         if k == 'slam':
             if 0 < tb < .4:
                 r = random.Random(3)
@@ -232,6 +251,12 @@ def trans(f, prev, kind, u, col):
     D = .28
     if u >= D or prev is None: return f
     q = u / D; e = 3*q*q - 2*q*q*q
+    if kind == 'tear':   # hartia rupta trece peste ecran
+        y = np.arange(0, H + 40, 40); r = np.random.default_rng(3); edge = (-200 + e*(W + 400) + r.integers(-45, 45, len(y))).astype(int)
+        pts = np.array([(0, 0)] + list(zip(edge, y)) + [(0, H)], np.int32); m = cv2.fillPoly(np.zeros((H, W), np.uint8), [pts], 1)[..., None]
+        o = np.where(m, f, prev).astype(np.uint8); cv2.polylines(o, [pts[1:-1]], False, (245, 242, 232), 34, cv2.LINE_AA); return o
+    if kind == 'blur':
+        o = f if q > .5 else prev; b = 1 + int(90*math.sin(math.pi*q)); return cv2.blur(zoom(o, 1 + .15*math.sin(math.pi*q)), (b, b))
     if kind == 'flash': return np.clip(f + 255*(1 - q)**3, 0, 255).astype(np.uint8)
     if kind == 'sweep':   # fascicul de lumina colorat
         Y, X = np.mgrid[0:480, 0:270].astype(np.float32); d = X + Y*.35 - (-120 + 680*e)
